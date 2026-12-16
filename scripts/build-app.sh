@@ -11,9 +11,9 @@ ARCH_FLAGS=(--arch arm64 --arch x86_64)
 if [[ "${1:-}" == "--arch-native" ]]; then ARCH_FLAGS=(); fi
 
 echo "==> Building Lidlog $VERSION"
-swift build -c release "${ARCH_FLAGS[@]}" --product LidlogApp
-swift build -c release "${ARCH_FLAGS[@]}" --product lidlog
-BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)"
+swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --product LidlogApp
+swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --product lidlog
+BIN="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

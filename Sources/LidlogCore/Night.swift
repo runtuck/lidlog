@@ -99,6 +99,9 @@ public struct Night: Codable, Sendable, Equatable, Identifiable, Hashable {
         return Double(lost) / hours
     }
 
+    /// Both readings came from the power log, which can lag during sleep.
+    public var logOnlyReadings: Bool { startSource == .log && endSource == .log }
+
     public var darkWakeCount: Int { darkWakes.count }
     public var secondsAwake: Int { darkWakes.reduce(0) { $0 + $1.seconds } }
 

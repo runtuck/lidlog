@@ -448,3 +448,48 @@ final class ReportTests: XCTestCase {
         XCTAssertLessThan(elapsed, 10, "parsing took \(elapsed) s")
     }
 }
+
+final class FailurePathTests: XCTestCase {
+    func testPMSetMissingFailingAndEmpty() {
+        XCTAssertThrowsError(try PMSet.run(.log, executable: "/nonexistent/pmset")) {
+            XCTAssertEqual($0 as? LidlogError, .pmsetMissing)
+        }
+        XCTAssertThrowsError(try PMSet.run(.log, executable: "/usr/bin/false")) {
+            XCTAssertEqual($0 as? LidlogError, .pmsetFailed(status: 1))
+        }
+        XCTAssertThrowsError(try PMSet.run(.log, executable: "/usr/bin/true")) {
+            XCTAssertEqual($0 as? LidlogError, .emptyOutput)
+        }
+    }
+
+    func testRealPMSetSettingsRuns() throws {
+        // pmset -g is cheap and exists on every Mac.
+        let text = try PMSet.run(.settings)
+        XCTAssertTrue(text.contains("sleep"))
+    }
+
+    func testLoaderWithEmptyLogReportsCleanly() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lidlog-loader-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let loader = Loader(snapshots: SnapshotStore(directory: dir), archive: NightArchive(directory: dir),
+                            useArchive: false)
+        let r = loader.loadNights(logText: "PM ASL data store: /var/log/powermanagement\n")
+        XCTAssertTrue(r.nights.isEmpty)
+        XCTAssertNotNil(r.error)
+    }
+
+    func testBatteryStateDoesNotCrash() {
+        let s = BatteryState.current()
+        if let c = s.charge { XCTAssertTrue((0...100).contains(c)) }
+        if !s.hasBattery { XCTAssertNil(s.charge) }
+    }
+
+    func testNoBatteryNightReadsCleanly() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let n = Night(start: start, end: start.addingTimeInterval(8 * 3600), sleepReason: "Idle Sleep",
+                      wakeReason: "HID", endedBy: .userWake, startCharge: nil, endCharge: nil, sawAC: false,
+                      sawBattery: false, darkWakes: [])
+        XCTAssertNil(n.batteryLost)
+        XCTAssertEqual(ReportFormatter().headline(n), "Asleep 8 h with no dark wakes. No battery readings for this one.")
+    }
+}

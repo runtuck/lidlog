@@ -73,7 +73,8 @@ public struct ReportFormatter: Sendable {
     /// One sentence that answers "what happened last night?"
     public func headline(_ night: Night) -> String {
         let length = duration(night.duration)
-        let wakes = night.darkWakeCount == 1 ? "1 dark wake" : "\(night.darkWakeCount) dark wakes"
+        let wakes = night.darkWakeCount == 0 ? "no dark wakes"
+            : night.darkWakeCount == 1 ? "1 dark wake" : "\(night.darkWakeCount) dark wakes"
         if night.onPowerAllNight {
             return "Plugged in for \(length) of sleep, with \(wakes). Battery drain does not apply."
         }
@@ -83,7 +84,12 @@ public struct ReportFormatter: Sendable {
         guard let lost = night.batteryLost else {
             return "Asleep \(length) with \(wakes). No battery readings for this one."
         }
-        var s = lost == 0 ? "Lost no battery in \(length) asleep" : "Lost \(lost)% in \(length) asleep"
+        var s: String
+        if lost == 0 && night.logOnlyReadings && night.duration >= 4 * 3600 {
+            s = "The power log shows no drop over \(length) asleep"
+        } else {
+            s = lost == 0 ? "Lost no battery in \(length) asleep" : "Lost \(lost)% in \(length) asleep"
+        }
         s += ", with \(wakes)"
         if let top = night.topReasons(catalog: catalog, limit: 1).first, night.darkWakeCount > 0 {
             s += ", mostly \(top.reason.title.lowercasedFirst)"
@@ -94,6 +100,9 @@ public struct ReportFormatter: Sendable {
     /// A one-line verdict on whether the drain is normal.
     public func verdict(_ night: Night) -> String? {
         guard let rate = night.drainPerHour else { return nil }
+        if night.batteryLost == 0 && night.logOnlyReadings && night.duration >= 4 * 3600 {
+            return "On some Macs the power log stops updating the charge during sleep. Lidlog records its own readings from now on."
+        }
         switch rate {
         case ..<0.5: return "That is excellent. A MacBook in good health loses about 0.5 to 1% an hour asleep."
         case ..<1.2: return "That is normal for a MacBook asleep."

@@ -53,11 +53,11 @@ final class AppModel {
             Task { @MainActor in self?.refreshLive() }
         }
         liveTimer?.tolerance = 15
-        // Full reload every 30 minutes in case the app missed a wake notification.
-        fullTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
+        // Full reload every 2 hours in case the app missed a wake notification.
+        fullTimer = Timer.scheduledTimer(withTimeInterval: 2 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.reload() }
         }
-        fullTimer?.tolerance = 120
+        fullTimer?.tolerance = 600
     }
 
     // MARK: - Derived

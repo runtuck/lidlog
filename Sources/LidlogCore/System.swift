@@ -52,17 +52,24 @@ public enum PMSet {
         process.standardError = FileHandle.nullDevice
         try process.run()
 
-        // Read until EOF before waiting, so a full pipe never deadlocks.
+        // Read until EOF before waiting, so a full pipe never deadlocks. Large reads inside an autorelease pool
+        // keep memory flat (small availableData chunks pile up as autoreleased objects on worker threads).
         var data = Data()
         let handle = out.fileHandleForReading
+        var tooLarge = false
         while true {
-            let chunk = handle.availableData
-            if chunk.isEmpty { break }
+            let chunk: Data? = autoreleasepool { try? handle.read(upToCount: 4 * 1024 * 1024) }
+            guard let chunk, !chunk.isEmpty else { break }
             data.append(chunk)
             if data.count > maxOutput {
+                tooLarge = true
                 process.terminate()
-                throw LidlogError.tooLarge
+                break
             }
+        }
+        if tooLarge {
+            process.waitUntilExit()
+            throw LidlogError.tooLarge
         }
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw LidlogError.pmsetFailed(status: process.terminationStatus) }

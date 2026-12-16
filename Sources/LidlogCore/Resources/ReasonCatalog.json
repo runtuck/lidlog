@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "scheduled-task",
+      "title": "Scheduled background task",
+      "patterns": ["rtc/SleepService", "SleepService"],
+      "priority": 90,
+      "explanation": "macOS set a timer to wake the Mac briefly for background work such as Spotlight, iCloud, Photos analysis or software checks. These wakes are short, usually a few seconds.",
+      "hint": "Usually harmless. If there are dozens a night, turn off Power Nap and quit apps that sync in the background before closing the lid."
+    },
+    {
+      "id": "maintenance",
+      "title": "Network upkeep (maintenance wake)",
+      "patterns": ["rtc/Maintenance", "/Maintenance$", "mDNSResponder"],
+      "priority": 88,
+      "explanation": "The Mac woke to keep network services fresh, for example Bonjour names, Back to My Mac style reachability and Find My. mDNSResponder asks for one of these about every two hours.",
+      "hint": "Turning off Wake for network access reduces these. Find My and remote access may work less well while asleep."
+    },
+    {
+      "id": "user-wake-timer",
+      "title": "Calendar or alarm timer",
+      "patterns": ["rtc/UserWake", "UserWake"],
+      "priority": 87,
+      "explanation": "An app scheduled a full wake, often a calendar alert, reminder or travel time refresh.",
+      "hint": "Check Calendar and Reminders for alerts set during the night."
+    },
+    {
+      "id": "wifi-bluetooth",
+      "title": "Wi-Fi or Bluetooth chip",
+      "patterns": ["wifibt", "wlan", "WiFi", "AirPort"],
+      "priority": 80,
+      "explanation": "The combined Wi-Fi and Bluetooth chip woke the Mac, usually because of network traffic or a nearby Bluetooth device.",
+      "hint": "Turn off Wake for network access, unpair Bluetooth devices you no longer use, and keep paired accessories away from the Mac at night."
+    },
+    {
+      "id": "bluetooth",
+      "title": "Bluetooth device",
+      "patterns": ["bluetooth", "BT\\.", "bluetooth-pcie"],
+      "priority": 82,
+      "explanation": "A Bluetooth device such as a mouse, keyboard, headphones or an Apple Watch reached out to the Mac.",
+      "hint": "Turn off or move Bluetooth accessories away at night, or turn Bluetooth off before closing the lid."
+    },
+    {
+      "id": "centauri",
+      "title": "Wi-Fi chip (centauri)",
+      "patterns": ["centauri"],
+      "priority": 81,
+      "explanation": "centauri is the internal name of the Wi-Fi radio on some Apple silicon Macs. It wakes the Mac for network activity.",
+      "hint": "Turn off Wake for network access. Forgetting busy or flaky Wi-Fi networks can also help."
+    },
+    {
+      "id": "network-magic",
+      "title": "Network packet (Wake on LAN)",
+      "patterns": ["MagicPacket", "en0", "ARPT", "Network"],
+      "priority": 70,
+      "explanation": "A packet on the network woke the Mac. This is how Wake for network access works.",
+      "hint": "Turn off Wake for network access in System Settings > Battery > Options if you do not need remote access."
+    },
+    {
+      "id": "tcp-keepalive",
+      "title": "TCP keepalive",
+      "patterns": ["TCPKeepAlive", "TCPKA", "tcpkeepalive"],
+      "priority": 72,
+      "explanation": "macOS keeps some network connections alive while asleep so services like Find My and iCloud stay reachable.",
+      "hint": "There is no switch in System Settings. It is tied to Find My and Wake for network access; turning those off reduces it."
+    },
+    {
+      "id": "power-nap",
+      "title": "Power Nap",
+      "patterns": ["PowerNap", "Power Nap"],
+      "priority": 78,
+      "explanation": "Power Nap lets the Mac check mail, calendar, iCloud and backups while it sleeps.",
+      "hint": "Turn off Power Nap in System Settings > Battery > Options."
+    },
+    {
+      "id": "lid-open",
+      "title": "Lid opened",
+      "patterns": ["EC\\.LidOpen", "LidOpen", "\\blid\\b"],
+      "priority": 95,
+      "explanation": "You opened the lid. This is a normal wake and ends the sleep period.",
+      "hint": "Nothing to do."
+    },
+    {
+      "id": "user-activity",
+      "title": "You used the keyboard or trackpad",
+      "patterns": ["UserActivity", "HID Activity", "RTP\\.multi-touch", "HID", "keyboard", "PwrBtn", "Power Button", "EC\\.PowerButton"],
+      "priority": 94,
+      "explanation": "A key press, trackpad touch or the power button woke the Mac. This is a normal wake.",
+      "hint": "Nothing to do, unless a pet or a bag is pressing keys while the lid is open."
+    },
+    {
+      "id": "usb",
+      "title": "USB device",
+      "patterns": ["USB", "XHC", "usb-drd", "Port-USB"],
+      "priority": 75,
+      "explanation": "Something plugged into a USB or Thunderbolt port woke the Mac, such as a hub, dock, drive or charging phone.",
+      "hint": "Unplug hubs, docks and drives before closing the lid, or check which device is attached."
+    },
+    {
+      "id": "power-adapter",
+      "title": "Power adapter change",
+      "patterns": ["AC Attach", "AC Detach", "ACAttach", "acattach", "ChargerAttach", "smc.70070000.ac"],
+      "priority": 76,
+      "explanation": "Plugging in or unplugging the charger wakes the Mac briefly.",
+      "hint": "Nothing to do. This is expected."
+    },
+    {
+      "id": "battery-event",
+      "title": "Battery event",
+      "patterns": ["Battery", "BatteryLow", "smc\\.70070000\\.batt"],
+      "priority": 74,
+      "explanation": "The battery controller woke the Mac, often to update charge state or warn about low charge.",
+      "hint": "Nothing to do unless it repeats all night. Check battery health in System Settings > Battery."
+    },
+    {
+      "id": "smc",
+      "title": "System controller (SMC)",
+      "patterns": ["smc\\.sysState", "SMC\\.", "\\bSMC\\b"],
+      "priority": 20,
+      "explanation": "The System Management Controller passed a wake along. It is a messenger; the real cause is usually listed next to it.",
+      "hint": "Look at the other reasons listed for the same wake."
+    },
+    {
+      "id": "nub-spmi",
+      "title": "Power controller timer (NUB/SPMI)",
+      "patterns": ["NUB\\.", "nub-spmi", "SPMI"],
+      "priority": 15,
+      "explanation": "NUB and SPMI entries are the power management chip that fires the wake timer. The reason after the slash says who set it.",
+      "hint": "Look at the scheduled task or upkeep reason listed with it."
+    },
+    {
+      "id": "rtc",
+      "title": "Wake timer (RTC)",
+      "patterns": ["\\brtc\\b", "RTC"],
+      "priority": 30,
+      "explanation": "The real time clock fired a wake that something scheduled earlier.",
+      "hint": "See the scheduled task for this wake to learn who asked for it."
+    },
+    {
+      "id": "powerd",
+      "title": "Power manager (powerd)",
+      "patterns": ["powerd", "CSPNEvaluation", "TCPKATurnOff"],
+      "priority": 60,
+      "explanation": "powerd, the macOS power manager, scheduled the wake, often to decide whether to go into deeper standby.",
+      "hint": "Usually harmless and part of normal battery management."
+    },
+    {
+      "id": "notification",
+      "title": "Notification",
+      "patterns": ["Notification", "ApplePushService", "apsd"],
+      "priority": 65,
+      "explanation": "A push notification arrived and the Mac woke to handle it.",
+      "hint": "Turn on Do Not Disturb or a Sleep Focus at night, or turn off notifications for busy apps."
+    },
+    {
+      "id": "thunderbolt",
+      "title": "Thunderbolt or dock",
+      "patterns": ["Thunderbolt", "PCI", "TB\\.", "dock"],
+      "priority": 73,
+      "explanation": "A Thunderbolt device or dock signaled the Mac.",
+      "hint": "Disconnect docks and displays before closing the lid if you want a quiet night."
+    },
+    {
+      "id": "sleep-timer",
+      "title": "Standby or hibernate timer",
+      "patterns": ["Standby", "AutoPowerOff", "Hibernate"],
+      "priority": 55,
+      "explanation": "The Mac woke briefly to move into a deeper, lower power sleep state.",
+      "hint": "This saves battery. Nothing to do."
+    },
+    {
+      "id": "proximity",
+      "title": "Nearby Apple device",
+      "patterns": ["Proximity", "Continuity", "Handoff"],
+      "priority": 66,
+      "explanation": "Continuity features such as Handoff or Unlock with Apple Watch may wake the Mac when your devices are nearby.",
+      "hint": "Leave your iPhone or Apple Watch in another room, or turn off Handoff to test."
+    },
+    {
+      "id": "sleep-service-back",
+      "title": "Back to sleep after a task",
+      "patterns": ["Sleep Service Back to Sleep", "Maintenance Sleep"],
+      "priority": 10,
+      "explanation": "The Mac finished a short background job and went back to sleep.",
+      "hint": "Nothing to do."
+    },
+    {
+      "id": "clamshell",
+      "title": "Lid closed",
+      "patterns": ["Clamshell Sleep"],
+      "priority": 10,
+      "explanation": "The Mac went to sleep because the lid was closed.",
+      "hint": "Nothing to do."
+    },
+    {
+      "id": "idle",
+      "title": "Idle sleep",
+      "patterns": ["Idle Sleep"],
+      "priority": 10,
+      "explanation": "The Mac went to sleep on its own after being idle.",
+      "hint": "Nothing to do."
+    },
+    {
+      "id": "software-sleep",
+      "title": "Sleep from the menu or an app",
+      "patterns": ["Software Sleep"],
+      "priority": 10,
+      "explanation": "Someone chose Sleep from the Apple menu, or an app asked the Mac to sleep.",
+      "hint": "Nothing to do."
+    }
+  ]
+}

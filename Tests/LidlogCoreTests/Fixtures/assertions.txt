@@ -1,0 +1,29 @@
+2026-12-16 16:39:03 -0700 
+Assertion status system-wide:
+   BackgroundTask                 0
+   ApplePushServiceTask           0
+   UserIsActive                   1
+   PreventUserIdleDisplaySleep    0
+   SoftwareUpdateTask             0
+   PreventSystemSleep             0
+   ExternalMedia                  0
+   InternalPreventDisplaySleep    1
+   PreventUserIdleSystemSleep     1
+   NetworkClientActive            0
+Listed by owning process:
+   pid 6860(Claude): [0x001317a40001998c] 01:14:00 NoIdleSleepAssertion named: "Electron"  
+   pid 16534(rcd): [0x001014cc00099f39] 00:18:57 UserIsActive named: "com.apple.rcdevent"  
+   pid 418(WindowServer): [0x0000008f00098131] 00:00:00 UserIsActive named: "com.apple.iohideventsystem.queue.tickle serviceID:100000ccf service:AppleMultitouchDevice product:Apple Internal Keyboard / Trackpad eventType:11"  
+   pid 358(powerd): [0x00131617000195c3] 01:20:38 PreventUserIdleSystemSleep named: "Powerd - Prevent sleep while display is on"  
+   pid 358(powerd): [0x000083a900099849] 01:20:38 UserIsActive named: "com.apple.powermanagement.lidopen"  
+   pid 358(powerd): [0x000004eb00098998] 392:59:08 UserIsActive named: "com.apple.powermanagement.kernel.useractive IOHIDUserDevice:kIOHIDSystemActivityTickle nxEvent: 0x5230000"  
+   pid 358(powerd): [0x0000008800098006] 393:17:51 UserIsActive named: "com.apple.powerd.ws.initialize"  
+   pid 358(powerd): [0x00132889001095ea] 00:01:01 InternalPreventDisplaySleep named: "com.apple.powermanagement.delayDisplayOff"  
+	Timeout will fire in 238 secs Action=TimeoutActionTurnOff
+   pid 410(bluetoothd): [0x000004eb00098997] 18:59:42 UserIsActive named: "Bluetooth LE HID Activity"  
+Kernel Assertions: 0x104=USB,MAGICWAKE
+   id=569  level=255 0x100=MAGICWAKE creat=  mod= description=en0 owner=Device
+   id=1539  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.01100000 owner=Device
+   id=1540  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.01200000 owner=Device
+   id=1543  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.01140000 owner=Device
+   id=1544  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.01230000 owner=Device

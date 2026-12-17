@@ -11,7 +11,7 @@ Shorter option: Lidlog: your Mac's night, in plain English
 
 ## Description
 
-Download Lidlog (free): DOWNLOAD_LINK_HERE
+Download Lidlog (free): https://github.com/runtuck/lidlog/releases/latest
 Source code: https://github.com/runtuck/lidlog
 
 You close the lid at night and open it to a lower battery. Lidlog is a free, open source menu bar app for macOS that tells you, in plain English, what happened while your MacBook slept: how much battery it lost, how many times it woke in the dark, and what woke it.
@@ -60,7 +60,7 @@ lidlog, macbook battery drain, macbook battery drain while sleeping, mac sleep b
 
 ## Pinned comment
 
-Lidlog is free and open source: DOWNLOAD_LINK_HERE
+Lidlog is free and open source: https://github.com/runtuck/lidlog/releases/latest
 
 A few tips from building it:
 - The first night after you install it gives the most accurate numbers, because Lidlog starts recording its own battery readings at sleep and wake. Before that it can only read the macOS power log, which on some Macs stops updating the charge during sleep.

@@ -56,6 +56,6 @@ cd ~/dev/lidlog && awk '/^## \[1.0.0\]/{f=1;next}/^## \[/{f=0}f' CHANGELOG.md > 
 
 ## After the release
 
-- Download link for YouTube: https://github.com/runtuck/lidlog/releases/latest (replace `DOWNLOAD_LINK_HERE` in
-  `release/youtube.md` twice: description and pinned comment).
+- Download link for YouTube: https://github.com/runtuck/lidlog/releases/latest (already filled in
+  `release/youtube.md`).
 - Upload `release/video/lidlog-launch-1080p.mp4` with `release/youtube/thumbnail.png`.

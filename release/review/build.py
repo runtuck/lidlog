@@ -127,6 +127,7 @@ Lidlog records its own readings from the first night.</li>
 youtube_html = md(ROOT / "release" / "youtube.md")
 readme_html = md(ROOT / "README.md", "docs/screenshots/", "screenshots/")
 changelog_html = md(ROOT / "CHANGELOG.md")
+push_html = md(ROOT / "release" / "push-commands.md")
 gallery = "".join(f'<figure><a href="screenshots/{n}"><img src="screenshots/{n}" alt="{html.escape(c)}" loading="lazy"></a>'
                   f'<figcaption>{html.escape(c)}</figcaption></figure>' for n, c in shots)
 
@@ -166,7 +167,7 @@ pre {{ background:color-mix(in srgb, var(--ink) 6%, transparent); padding:14px 1
 <p>Everything below is on this Mac only. Nothing has been pushed, uploaded or published.</p></div></header>
 <nav><a href="#video">Video</a><a href="#thumbnail">Thumbnail</a><a href="#screenshots">Screenshots</a>
 <a href="#youtube">YouTube metadata</a><a href="#review">Tests and reviews</a><a href="#report">lidlog report</a>
-<a href="#download">Download</a><a href="#readme">README</a><a href="#changelog">Changelog</a></nav>
+<a href="#download">Download</a><a href="#push">Push commands</a><a href="#readme">README</a><a href="#changelog">Changelog</a></nav>
 <main>
 <section id="video"><h2>Launch video</h2>
 <video controls preload="metadata" poster="youtube/thumbnail.png" src="video/lidlog-launch-1080p.mp4"></video>
@@ -179,6 +180,7 @@ pre {{ background:color-mix(in srgb, var(--ink) 6%, transparent); padding:14px 1
 <section id="report"><h2>lidlog report on this Mac</h2><pre>{html.escape(report_text)}</pre></section>
 <section id="download"><h2>Download</h2><table><tr><th>File</th><th>Size</th><th>SHA-256</th></tr>{downloads}</table>
 <p>Check on the command line: <code>cd dist &amp;&amp; shasum -a 256 -c SHA256SUMS.txt</code></p></section>
+<section id="push" class="md"><h2>Push commands</h2>{push_html}</section>
 <section id="readme" class="md"><h2>README preview</h2>{readme_html}</section>
 <section id="changelog" class="md"><h2>Changelog</h2>{changelog_html}</section>
 </main></body></html>

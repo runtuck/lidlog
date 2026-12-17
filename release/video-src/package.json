@@ -1,0 +1,18 @@
+{
+  "name": "lidlog-video",
+  "private": true,
+  "scripts": {
+    "studio": "npx remotion studio",
+    "render": "npx remotion render Launch ../video/lidlog-launch-1080p.mp4",
+    "thumbnail": "npx remotion still Thumbnail ../youtube/thumbnail.png"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.441",
+    "@remotion/transitions": "4.0.441",
+    "@types/react": "19.2.14",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.441",
+    "typescript": "6.0.2"
+  }
+}

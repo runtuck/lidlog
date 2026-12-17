@@ -25,7 +25,7 @@ Then it tells you what each wake reason means and what you can try.
 - **Timeline.** A detail window charts battery through the night with every wake on its own lane, plus a 7 day view.
 - **Export.** Save or copy a night or the last 7 days as Markdown, handy for a forum post or a support ticket.
 - **History that lasts.** macOS keeps its power log for only a few days. Lidlog keeps its own copy of each night for
-  180 days, and notes the battery level at every sleep and wake so the numbers are exact.
+  180 days, and notes the battery level at every sleep and wake so the numbers do not depend on the power log.
 
 | | |
 |---|---|
@@ -84,6 +84,17 @@ shows sleep and wakes.
 Lidlog reads the macOS power log, so you usually see recent nights right away. Battery numbers in that log can lag
 during sleep on some Macs, so from the first night onward Lidlog records its own readings at every sleep and wake.
 Your first fully accurate report arrives the morning after you install it.
+
+## Known limits
+
+- **Nights before you install it** come only from the macOS power log. On some Macs that log keeps showing the same
+  charge all through sleep. Lidlog then says "no reading" rather than claiming 0% drain, and uses the first fresh
+  reading a few minutes after you wake when there is one.
+- **Lidlog only sees what macOS logs.** Some wakes have vague reasons (for example `smc.sysState.Wake`), and some
+  scheduled wakes do not say which app asked for them.
+- **Restarts and shutdowns** during the night end the period early. If the log rotates in the middle of a night,
+  that partial night is skipped rather than shown wrong.
+- **Not notarized.** Lidlog is ad hoc signed, so macOS asks you to approve it once (see Install).
 
 ## Command line
 

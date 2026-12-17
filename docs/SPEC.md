@@ -50,11 +50,16 @@ All processes are launched by absolute path with an argument array, never throug
 
 ## How a sleep period is built
 
-- Starts at the first `Sleep` line after the Mac was fully awake.
+- Starts at the first `Sleep` line after the Mac was fully awake. Back-to-sleep lines ("Maintenance Sleep", "Sleep
+  Service Back to Sleep") never start a period: if the log begins mid-night after rotation, that partial night is
+  skipped so it cannot duplicate the archived copy.
 - `DarkWake` lines inside it are counted; time awake runs from each DarkWake to the next Sleep line.
 - Ends at a `Wake` line caused by you (lid, keyboard, trackpad, power button, user activity). A full wake not caused by
-  you that goes back to sleep within 10 minutes stays inside the period.
-- A restart or shutdown line, or a new Sleep line with no wake in between, ends the period as "interrupted".
+  you that goes back to sleep within 10 minutes stays inside the period. One that stays awake ends the period as
+  "woke on its own".
+- A restart or shutdown line, or a new real Sleep line (Clamshell, Idle, Software) with no wake in between, ends the
+  period as "interrupted". A back-to-sleep line with no DarkWake before it keeps the same period going.
+- Archive merge drops a period that starts inside an earlier one (the earlier start is the complete copy).
 - Periods shorter than 10 minutes are hidden from the report (kept in the data).
 - "Last night" is the most recent period of 2 hours or more, or the latest period if none is that long.
 
@@ -70,6 +75,11 @@ All processes are launched by absolute path with an argument array, never throug
 ## Edge cases
 
 - Whole night on AC: shown, marked "on power", no drain figures.
+- Charger plugged in before you wake it: drain measured up to the plug-in.
+- Power log charge flat for an hour or more through every dark wake, with no Lidlog readings: "no reading", left out
+  of averages, never "0% drain". When the wake line repeats the old charge, the first lower battery reading within
+  10 minutes after the wake is used as the end charge.
+- `--file` logs never get this Mac's recorded readings laid over them.
 - Restart mid-night: marked interrupted, figures up to the last reading.
 - Clamshell with external display (no sleep): nothing to report for that time.
 - Standby or hibernate: noted as "deep sleep reached".

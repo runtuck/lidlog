@@ -3,6 +3,21 @@
 All notable changes to Lidlog are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-17
+
+### Added
+
+- Updating from the menu: when a new version is out, the menu shows **Update to x.y.z…** with a confirm step, and
+  **Check for Updates** is in the menu too. The menu bar tooltip says when an update is available.
+
+### Fixed
+
+- Details and save panels no longer open on top of a full-screen app. While one is open, Lidlog becomes a normal
+  app with a Dock icon, so macOS opens the window on your desktop (like Desk Deck and Finder). The Dock icon goes
+  away again when the window closes. The menu itself still drops down wherever you click the menu bar icon.
+  Details itself can no longer be made full screen.
+- Settings… (Command-comma) in the app menu opens Details > Settings instead of an empty window.
+
 ## [1.1.1] - 2026-12-16
 
 ### Fixed

@@ -122,6 +122,9 @@ final class MenuPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         level = .statusBar
+        // This is the menu itself: it only appears when you click Lidlog's menu bar icon, on the Space where you
+        // clicked, like any menu (that includes a full-screen app's menu bar). It closes as soon as you click away.
+        // Real windows (Details, save panels) never do this; see DockPresence.
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         isMovable = false
         hidesOnDeactivate = false
@@ -197,6 +200,7 @@ final class ResizingHostingView<Content: View>: NSHostingView<Content> {
 final class DetailWindowController {
     private let model: AppModel
     private var window: NSWindow?
+    private var holdsDock = false
 
     init(model: AppModel) { self.model = model }
 
@@ -205,8 +209,15 @@ final class DetailWindowController {
         if tab == .nights, model.selectedNight == nil { model.selectedNight = model.lastNight?.id }
         let window = self.window ?? makeWindow()
         self.window = window
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        if !holdsDock {
+            holdsDock = true
+            DockPresence.acquire()
+        }
+        // After the switch to a regular app, so macOS puts the window on a desktop instead of over a full-screen app.
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 
     private func makeWindow() -> NSWindow {
@@ -215,10 +226,38 @@ final class DetailWindowController {
                               backing: .buffered, defer: false)
         window.title = "Lidlog"
         window.isReleasedWhenClosed = false
+        // A normal window: it stays on the desktop Space it opened on, never joins other Spaces or full-screen apps.
+        window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenNone]
         window.contentMinSize = NSSize(width: 820, height: 560)
         window.contentView = NSHostingView(rootView: DetailView(model: model))
         window.center()
         window.setFrameAutosaveName("LidlogDetails")
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.holdsDock else { return }
+                self.holdsDock = false
+                DockPresence.release()
+            }
+        }
         return window
+    }
+}
+
+/// Lidlog lives in the menu bar (LSUIElement). A menu bar-only app's windows float over full-screen apps, so while a
+/// real window (Details, a save panel) is open Lidlog becomes a normal app with a Dock icon. macOS then opens the
+/// window on a desktop Space, switching there from a full-screen app, like Finder does. Desk Deck does the same.
+@MainActor
+enum DockPresence {
+    private static var holders = 0
+
+    static func acquire() {
+        holders += 1
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+    }
+
+    static func release() {
+        holders = max(0, holders - 1)
+        if holders == 0, NSApp.activationPolicy() != .accessory { NSApp.setActivationPolicy(.accessory) }
     }
 }

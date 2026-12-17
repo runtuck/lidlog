@@ -17,14 +17,19 @@ struct MenuView: View {
             liveRow
             if !model.warnings.isEmpty { settingsRow }
             if model.showFirstRunNote { firstRunNote }
-            if model.updateAvailable { updateRow }
+            if model.updateAvailable || model.isInstallingUpdate { updateRow }
             Divider()
             actions
+            if !model.updateAvailable { updateCheckRow }
             Footer()
         }
         .padding(14)
         .frame(width: 360)
-        .onAppear { model.refreshLoginItemStatus() }
+        .onAppear {
+            model.refreshLoginItemStatus()
+            confirmingUpdate = false
+        }
+        .onChange(of: model.latestRelease?.version) { confirmingUpdate = false }
         .task {
             // While the menu is open, keep the live list fresh every 30 seconds.
             while !Task.isCancelled {
@@ -235,15 +240,59 @@ struct MenuView: View {
         }
     }
 
+    @State private var confirmingUpdate = false
+
+    /// Updating right from the menu: one click, then a confirm, like Desk Deck.
     private var updateRow: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
-            Text("Lidlog \(model.latestRelease?.version.description ?? "") is available.")
-                .font(.callout)
-            Spacer()
-            Button("Update…") { showDetails(.about) }.controlSize(.small)
+        let version = model.latestRelease?.version.description ?? ""
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
+                Text("Lidlog \(version) is available.").font(.callout)
+                Spacer()
+                if model.isInstallingUpdate {
+                    ProgressView().controlSize(.small).accessibilityLabel("Updating")
+                } else if !confirmingUpdate {
+                    Button("Update to \(version)…") { confirmingUpdate = true }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                }
+            }
+            if confirmingUpdate, !model.isInstallingUpdate {
+                HStack(spacing: 8) {
+                    Text("Lidlog will download \(version), check it and restart.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Cancel") { confirmingUpdate = false }.controlSize(.small)
+                    Button("Update and Restart") {
+                        confirmingUpdate = false
+                        model.installUpdate()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+            }
+            if let message = model.updateMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    /// Check for Updates, reachable from the menu without opening Details.
+    private var updateCheckRow: some View {
+        HStack(spacing: 8) {
+            Button(model.isCheckingForUpdate ? "Checking…" : "Check for Updates") {
+                model.checkForUpdates()
+            }
+            .buttonStyle(.link)
+            .font(.caption)
+            .disabled(model.isCheckingForUpdate || model.isInstallingUpdate || model.isDemo || isSnapshot)
+            if let message = model.updateMessage, !model.isInstallingUpdate {
+                Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer()
+        }
     }
 
     private func showDetails(_ tab: AppModel.DetailTab) {

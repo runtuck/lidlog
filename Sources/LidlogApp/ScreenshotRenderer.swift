@@ -34,14 +34,16 @@ enum ScreenshotRenderer {
                          to: dir.appendingPathComponent("detail-week-\(suffix).png"))
         }
         await renderPanel(to: dir)
+        await renderPanel(to: dir, update: true)
     }
 
     /// The real menu bar panel (rounded corners, hairline edge), drawn off screen from its layer tree.
     /// The blurred material shows as a flat tint here because nothing sits behind an off-screen window.
-    static func renderPanel(to dir: URL) async {
+    static func renderPanel(to dir: URL, update: Bool = false) async {
         for scheme in [ColorScheme.light, .dark] {
-            let suffix = scheme == .dark ? "dark" : "light"
+            let suffix = (update ? "update-" : "") + (scheme == .dark ? "dark" : "light")
             let model = AppModel(demo: true)
+            if update { model.showUpdateForScreenshot() }
             let panel = MenuPanel(content: MenuView(model: model, isSnapshot: true)) {}
             panel.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let size = panel.fittingContentSize

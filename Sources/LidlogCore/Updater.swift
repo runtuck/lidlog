@@ -79,6 +79,15 @@ public struct ReleaseInfo: Equatable, Sendable {
     public var appZipSize: Int
     public var checksums: URL
 
+    public init(version: AppVersion, pageURL: URL, appZip: URL, appZipName: String, appZipSize: Int, checksums: URL) {
+        self.version = version
+        self.pageURL = pageURL
+        self.appZip = appZip
+        self.appZipName = appZipName
+        self.appZipSize = appZipSize
+        self.checksums = checksums
+    }
+
     public static func == (a: ReleaseInfo, b: ReleaseInfo) -> Bool {
         a.version == b.version && a.pageURL == b.pageURL && a.appZip == b.appZip && a.checksums == b.checksums
     }

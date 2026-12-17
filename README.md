@@ -89,8 +89,8 @@ Your first fully accurate report arrives the morning after you install it.
 
 ## Updates
 
-Details > About shows your version and has **Check for Updates**. When a newer release is out, the menu shows
-"Lidlog x.y.z is available" and **Update to x.y.z…** downloads it from this repo's GitHub release, checks it against
+The menu has **Check for Updates**, and so does Details > About, which also shows your version. When a newer release
+is out, the menu shows "Lidlog x.y.z is available" with an **Update to x.y.z…** button. After you confirm, it downloads it from this repo's GitHub release, checks it against
 the release's published SHA-256, checks the app's bundle id, version and code signature, swaps it in for the old copy
 in one step and opens it again. If anything fails, nothing is changed and the release page opens instead, so you can
 update by hand. If Lidlog lives in a folder you cannot write to, it opens the release page too.

@@ -48,7 +48,21 @@ final class AppModel {
     }
     let currentVersion = AppVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
         ?? AppVersion(LidlogVersion.current)!
-    var updateAvailable: Bool { latestRelease.map { currentVersion < $0.version } ?? false }
+    /// Screenshots only: pretend a newer release is out (demo models make no network requests).
+    func showUpdateForScreenshot() {
+        guard isDemo else { return }
+        let major = Int(currentVersion.description.split(separator: ".").first ?? "1") ?? 1
+        let next = AppVersion("\(major + 1).0.0")!
+        let base = "https://github.com/runtuck/lidlog/releases/"
+        latestRelease = ReleaseInfo(version: next, pageURL: URL(string: base + "latest")!,
+                                    appZip: URL(string: base + "latest")!, appZipName: "",
+                                    appZipSize: 0, checksums: URL(string: base + "latest")!)
+    }
+
+    /// The new version is installed but this copy could not restart itself; don't offer the same update again.
+    private(set) var restartPending = false
+    private var isSaving = false
+    var updateAvailable: Bool { !restartPending && (latestRelease.map { currentVersion < $0.version } ?? false) }
 
     var firstRunDismissed: Bool {
         didSet { UserDefaults.standard.set(firstRunDismissed, forKey: "firstRunDismissed") }
@@ -152,6 +166,7 @@ final class AppModel {
             } catch {
                 // The new version is already in place; only the automatic restart failed.
                 self.isInstallingUpdate = false
+                self.restartPending = true
                 self.updateMessage = "Updated to \(release.version). Quit Lidlog and open it again to finish."
             }
         }
@@ -177,8 +192,9 @@ final class AppModel {
     var menuBarSymbol: String { isBlocked ? "cup.and.heat.waves.fill" : "moon.zzz" }
 
     var menuBarHelp: String {
-        guard let live else { return "Lidlog" }
-        return "Lidlog. " + live.headline
+        let update = updateAvailable ? " Update available." : ""
+        guard let live else { return "Lidlog." + update }
+        return "Lidlog. " + live.headline + update
     }
 
     // MARK: - Loading
@@ -301,7 +317,8 @@ final class AppModel {
     }
 
     func save(_ scope: ExportScope, night: Night? = nil) {
-        guard let md = markdown(scope, night: night) else { return }
+        guard !isSaving, let md = markdown(scope, night: night) else { return }
+        isSaving = true
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.init(filenameExtension: "md") ?? .plainText]
         let dayDate = scope == .week ? Date() : (night ?? selected ?? lastNight)?.start ?? Date()
@@ -309,13 +326,22 @@ final class AppModel {
                                               timeZone: .current, formatOptions: [.withFullDate])
         panel.nameFieldStringValue = scope == .week ? "Lidlog week \(day).md" : "Lidlog night \(day).md"
         panel.canCreateDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try Data(md.utf8).write(to: url, options: [.atomic])
-            flash("Saved \(url.lastPathComponent).")
-        } catch {
-            flash("Could not save: \(error.localizedDescription)")
+        panel.collectionBehavior = [.managed, .fullScreenNone]
+        // Like the details window: open on a desktop Space, not over a full-screen app.
+        DockPresence.acquire()
+        DispatchQueue.main.async { [weak self] in
+            defer {
+                DockPresence.release()
+                self?.isSaving = false
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do {
+                try Data(md.utf8).write(to: url, options: [.atomic])
+                self?.flash("Saved \(url.lastPathComponent).")
+            } catch {
+                self?.flash("Could not save: \(error.localizedDescription)")
+            }
         }
     }
 

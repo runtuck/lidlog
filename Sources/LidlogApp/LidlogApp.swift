@@ -9,6 +9,14 @@ struct LidlogMain: App {
     var body: some Scene {
         // The menu bar item, its panel and the details window are AppKit (see StatusPanel.swift).
         Settings { EmptyView() }
+            .commands {
+                // While Details is open Lidlog has an app menu; its Settings item opens the Settings tab.
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") { delegate.showDetails(.settings) }
+                        .keyboardShortcut(",")
+                }
+                CommandGroup(replacing: .newItem) {}
+            }
     }
 }
 
@@ -17,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var statusPanel: StatusPanelController?
     private var details: DetailWindowController?
+
+    func showDetails(_ tab: AppModel.DetailTab) { details?.show(tab) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = CommandLine.arguments

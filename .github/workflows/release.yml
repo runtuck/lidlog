@@ -31,6 +31,12 @@ jobs:
       - name: Build app and CLI
         run: scripts/build-app.sh
 
+      - name: Check built versions
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          test "$(dist/cli/lidlog --version)" = "lidlog $VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' dist/Lidlog.app/Contents/Info.plist)" = "$VERSION"
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

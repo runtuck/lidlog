@@ -21,7 +21,7 @@ Options:
 Lidlog only reads. It never changes settings, needs no sudo and makes no network calls.
 """
 
-let version = "1.0.0"
+let version = LidlogVersion.current
 
 var args = Array(CommandLine.arguments.dropFirst())
 @MainActor func flag(_ name: String) -> Bool {

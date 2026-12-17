@@ -3,6 +3,13 @@
 All notable changes to Lidlog are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-16
+
+### Fixed
+
+- `lidlog --version` printed 1.0.0. The version now lives in one place, and a test and the release workflow check it
+  against `VERSION`.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

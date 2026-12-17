@@ -47,7 +47,7 @@ final class AppModel {
         didSet { UserDefaults.standard.set(autoCheckUpdates, forKey: "autoCheckUpdates") }
     }
     let currentVersion = AppVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-        ?? AppVersion("1.1.0")!
+        ?? AppVersion(LidlogVersion.current)!
     var updateAvailable: Bool { latestRelease.map { currentVersion < $0.version } ?? false }
 
     var firstRunDismissed: Bool {

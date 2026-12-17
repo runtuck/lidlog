@@ -258,3 +258,13 @@ final class LiveUpdateTests: XCTestCase {
         XCTAssertTrue(Updater.codesignVerify(target))
     }
 }
+
+final class VersionTests: XCTestCase {
+    func testVersionMatchesVersionFile() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("VERSION")
+        let text = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(LidlogVersion.current, text)
+        XCTAssertNotNil(AppVersion(LidlogVersion.current))
+    }
+}

@@ -100,9 +100,9 @@
     {
       "id": "power-adapter",
       "title": "Power adapter change",
-      "patterns": ["AC Attach", "AC Detach", "ACAttach", "acattach", "ChargerAttach", "smc.70070000.ac"],
+      "patterns": ["AC Attach", "AC Detach", "ACAttach", "acattach", "ChargerAttach", "smc.70070000.ac", "USB-C_plug", "USB-C_unplug", "PowerSourceChange"],
       "priority": 76,
-      "explanation": "Plugging in or unplugging the charger wakes the Mac briefly.",
+      "explanation": "Plugging in or unplugging the charger, or another USB-C cable, wakes the Mac briefly.",
       "hint": "Nothing to do. This is expected."
     },
     {

@@ -23,8 +23,8 @@ public enum LidlogError: Error, LocalizedError, Equatable {
 /// Runs `/usr/bin/pmset` with fixed arguments. No shell, absolute path, output size capped.
 public enum PMSet {
     public static let path = "/usr/bin/pmset"
-    /// 256 MB cap on output so a runaway log cannot exhaust memory.
-    static let maxOutput = 256 * 1024 * 1024
+    /// 128 MB cap on output so a runaway log cannot exhaust memory.
+    static let maxOutput = 128 * 1024 * 1024
 
     public enum Query: Sendable {
         case log
@@ -41,6 +41,11 @@ public enum PMSet {
     }
 
     public static func run(_ query: Query, executable: String = path) throws -> String {
+        String(decoding: try runData(query, executable: executable), as: UTF8.self)
+    }
+
+    /// Runs pmset and returns its raw output.
+    public static func runData(_ query: Query, executable: String = path) throws -> Data {
         guard FileManager.default.isExecutableFile(atPath: executable) else { throw LidlogError.pmsetMissing }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -54,28 +59,39 @@ public enum PMSet {
 
         // Read until EOF before waiting, so a full pipe never deadlocks. Large reads inside an autorelease pool
         // keep memory flat (small availableData chunks pile up as autoreleased objects on worker threads).
+        // Plain read(2) into one reused buffer: no per-chunk objects, so memory stays close to the output size.
         var data = Data()
-        let handle = out.fileHandleForReading
+        data.reserveCapacity(32 * 1024 * 1024)
+        let fd = out.fileHandleForReading.fileDescriptor
         var tooLarge = false
+        var readFailed = false
+        let bufferSize = 1024 * 1024
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: bufferSize, alignment: 16)
+        defer { buffer.deallocate() }
         while true {
-            let chunk: Data? = autoreleasepool { try? handle.read(upToCount: 4 * 1024 * 1024) }
-            guard let chunk, !chunk.isEmpty else { break }
-            data.append(chunk)
+            let n = read(fd, buffer, bufferSize)
+            if n < 0 {
+                if errno == EINTR { continue }
+                readFailed = true
+                process.terminate()
+                break
+            }
+            if n == 0 { break }
+            data.append(buffer.assumingMemoryBound(to: UInt8.self), count: n)
             if data.count > maxOutput {
                 tooLarge = true
                 process.terminate()
                 break
             }
         }
-        if tooLarge {
+        if tooLarge || readFailed {
             process.waitUntilExit()
-            throw LidlogError.tooLarge
+            throw tooLarge ? LidlogError.tooLarge : LidlogError.pmsetFailed(status: -1)
         }
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw LidlogError.pmsetFailed(status: process.terminationStatus) }
-        let text = String(decoding: data, as: UTF8.self)
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw LidlogError.emptyOutput }
-        return text
+        guard data.contains(where: { $0 > 32 }) else { throw LidlogError.emptyOutput }
+        return data
     }
 }
 
@@ -162,10 +178,14 @@ public final class SleepWatcher: @unchecked Sendable {
         case Self.canSystemSleep:
             IOAllowPowerChange(rootPort, Int(bitPattern: argument))
         case Self.systemWillSleep:
+            // Take the reading (one IOKit call and one short file append), then let sleep go ahead.
+            // macOS also stops waiting on its own after 30 seconds, so this can never hold sleep off.
             record(.willSleep)
             IOAllowPowerChange(rootPort, Int(bitPattern: argument))
         case Self.systemHasPoweredOn:
-            record(.didWake)
+            // Also sent for dark wakes. The app records full wakes from NSWorkspace instead,
+            // so Lidlog does no work while the Mac wakes in the dark.
+            break
         default:
             break
         }

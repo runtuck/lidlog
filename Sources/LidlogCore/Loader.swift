@@ -43,15 +43,22 @@ public struct Loader: Sendable {
     }
 
     public func loadNights(logText: String? = nil) -> (nights: [Night], unparsed: Int, error: String?) {
+        loadNights(logData: logText.map { Data($0.utf8) })
+    }
+
+    /// `logData` is a saved `pmset -g log`; nil reads this Mac's log.
+    public func loadNights(logData: Data?) -> (nights: [Night], unparsed: Int, error: String?) {
         var error: String?
-        var text = logText
-        if text == nil {
-            do { text = try PMSet.run(.log) } catch { return fallback(error) }
+        let parsed: PMSetLogParser.Result
+        if let logData {
+            parsed = PMSetLogParser().parse(data: logData)
+        } else {
+            do { parsed = PMSetLogParser().parse(data: try PMSet.runData(.log)) } catch { return fallback(error) }
         }
-        let parsed = PMSetLogParser().parse(text ?? "")
         let builder = NightBuilder()
         var nights = builder.build(parsed.events)
-        nights = builder.applying(snapshots.load(), to: nights)
+        // Lidlog's own readings belong to this Mac. Never lay them over a log read from a file.
+        if logData == nil { nights = builder.applying(snapshots.load(), to: nights) }
         if useArchive { nights = archive.merge(nights) }
         if parsed.events.isEmpty { error = "The power log had no sleep or wake entries yet." }
         return (nights, parsed.unparsedLines, error)

@@ -6,7 +6,7 @@ Currently in use:
  powernap             1
  networkoversleep     0
  disksleep            10
- sleep                0 (sleep prevented by Claude, powerd)
+ sleep                0 (sleep prevented by ExampleApp, powerd)
  hibernatemode        3
  ttyskeepawake        1
  displaysleep         0

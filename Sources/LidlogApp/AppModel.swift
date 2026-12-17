@@ -21,6 +21,7 @@ final class AppModel {
     private(set) var loginItemMessage: String?
     private(set) var exportMessage: String?
     private(set) var hasRecorderData = false
+    private(set) var loginItemStatus: SMAppService.Status = .notRegistered
 
     let isDemo: Bool
     let catalog = ReasonCatalog.bundled
@@ -31,6 +32,7 @@ final class AppModel {
     private var fullTimer: Timer?
     private var pendingWakeRefresh: Task<Void, Never>?
     private var loadGeneration = 0
+    private var wakeObserver: NSObjectProtocol?
 
     var firstRunDismissed: Bool {
         didSet { UserDefaults.standard.set(firstRunDismissed, forKey: "firstRunDismissed") }
@@ -46,6 +48,7 @@ final class AppModel {
             selectedNight = state?.history.first?.id
             return
         }
+        loginItemStatus = SMAppService.mainApp.status
         startRecorder()
         reload()
         // Icon and live list: every 60 seconds is plenty and costs almost nothing.
@@ -99,7 +102,8 @@ final class AppModel {
             let result = await Task.detached(priority: .utility) { () -> (LidlogState, Bool) in
                 store.compact()
                 let s = Loader(snapshots: store).loadAll()
-                return (s, !store.load().isEmpty)
+                // Launch readings alone do not count: the first-run note stays until a real sleep is recorded.
+                return (s, store.load().contains { $0.kind != .launch })
             }.value
             guard generation == self.loadGeneration else { return }
             self.state = result.0
@@ -125,13 +129,19 @@ final class AppModel {
     // MARK: - Recorder
 
     private func startRecorder() {
-        let watcher = SleepWatcher(store: snapshotStore) { [weak self] kind in
-            guard kind == .didWake else { return }
-            Task { @MainActor in self?.scheduleWakeRefresh() }
-        }
+        let watcher = SleepWatcher(store: snapshotStore)
         if watcher.start() {
             self.watcher = watcher
             watcher.record(.launch)
+        }
+        // Full wakes only. Dark wakes do not post this, so Lidlog stays idle through them.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.watcher?.record(.didWake)
+                self?.scheduleWakeRefresh()
+            }
         }
     }
 
@@ -149,11 +159,17 @@ final class AppModel {
     // MARK: - Open at login
 
     var opensAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
+        get { loginItemStatus == .enabled }
         set { setOpensAtLogin(newValue) }
     }
 
-    var loginItemNeedsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+    var loginItemNeedsApproval: Bool { loginItemStatus == .requiresApproval }
+
+    /// Re-reads the login item state, which can change in System Settings while Lidlog runs.
+    func refreshLoginItemStatus() {
+        guard !isDemo else { return }
+        loginItemStatus = SMAppService.mainApp.status
+    }
 
     func setOpensAtLogin(_ on: Bool) {
         guard !isDemo else { return }
@@ -164,6 +180,7 @@ final class AppModel {
         } catch {
             loginItemMessage = "Could not change Open at login: \(error.localizedDescription)"
         }
+        refreshLoginItemStatus()
     }
 
     func openLoginItemsSettings() { SMAppService.openSystemSettingsLoginItems() }
@@ -193,7 +210,8 @@ final class AppModel {
         guard let md = markdown(scope, night: night) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.init(filenameExtension: "md") ?? .plainText]
-        let day = ISO8601DateFormatter.string(from: (night ?? selected ?? lastNight)?.start ?? Date(),
+        let dayDate = scope == .week ? Date() : (night ?? selected ?? lastNight)?.start ?? Date()
+        let day = ISO8601DateFormatter.string(from: dayDate,
                                               timeZone: .current, formatOptions: [.withFullDate])
         panel.nameFieldStringValue = scope == .week ? "Lidlog week \(day).md" : "Lidlog night \(day).md"
         panel.canCreateDirectories = true

@@ -161,8 +161,9 @@ struct EmptyStateView: View {
 extension Night {
     func lostText(_ f: ReportFormatter) -> String {
         if onPowerAllNight { return "On power" }
+        if let lost = batteryLost { return "\(lost)%" }
         if onPower { return "Part on power" }
-        return batteryLost.map { "\($0)%" } ?? "No reading"
+        return "No reading"
     }
 
     func rateText(_ f: ReportFormatter) -> String {

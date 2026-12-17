@@ -6,22 +6,6 @@ import SwiftUI
 /// Uses AppKit's own view caching, so no Screen Recording permission is needed.
 @MainActor
 enum ScreenshotRenderer {
-    /// Development aid: renders the menu and nights view with this Mac's real data (`--screenshots-real <folder>`).
-    static func renderReal(to dir: URL) async {
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let model = AppModel(demo: false)
-        for _ in 0..<120 where model.state == nil || model.isLoading {
-            try? await Task.sleep(for: .milliseconds(250))
-        }
-        await render(MenuView(model: model, isSnapshot: true), size: nil, width: 360, scheme: .light,
-                     to: dir.appendingPathComponent("real-menu.png"))
-        for tab in [AppModel.DetailTab.nights, .live, .settings] {
-            model.detailTab = tab
-            await render(DetailView(model: model, isSnapshot: true), size: CGSize(width: 1040, height: 760),
-                         width: nil, scheme: .dark, to: dir.appendingPathComponent("real-\(tab).png"))
-        }
-    }
-
     static func renderAll(to dir: URL) async {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for scheme in [ColorScheme.light, .dark] {
@@ -37,6 +21,12 @@ enum ScreenshotRenderer {
                 await render(DetailView(model: m, isSnapshot: true), size: CGSize(width: 1040, height: 760), width: nil, scheme: scheme,
                              to: dir.appendingPathComponent("detail-\(name)-\(suffix).png"))
             }
+            // Tall render of the nights view for the launch video (scrolls through reasons and wakes).
+            let t = AppModel(demo: true)
+            t.detailTab = .nights
+            t.selectedNight = t.history.first { $0.darkWakeCount > 40 }?.id ?? t.history.first?.id
+            await render(DetailView(model: t, isSnapshot: true), size: CGSize(width: 1040, height: 2300), width: nil,
+                         scheme: scheme, to: dir.appendingPathComponent("detail-nights-tall-\(suffix).png"))
             let w = AppModel(demo: true)
             w.showWeek = true
             w.selectedNight = nil

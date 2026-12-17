@@ -2,7 +2,8 @@ import Foundation
 
 /// One time the Mac woke in the dark (or briefly fully woke without you) during a sleep period.
 public struct DarkWakeEvent: Codable, Sendable, Equatable, Identifiable, Hashable {
-    public var id: Date { date }
+    /// Unique within a night, even when two wakes share a second.
+    public var id: String { "\(date.timeIntervalSinceReferenceDate)|\(isFullWake)|\(seconds)|\(reason)" }
     public var date: Date
     /// Raw reason text from the log, for example "smc.sysState.Wake(0x70070000) wifibt SMC.OutboxNotEmpty/".
     public var reason: String
@@ -34,6 +35,8 @@ public enum ReadingSource: String, Codable, Sendable {
 public enum NightEnd: String, Codable, Sendable {
     /// You opened the lid, pressed a key or touched the trackpad.
     case userWake
+    /// The Mac woke fully on its own (for example a calendar alarm) and stayed awake.
+    case systemWake
     /// A restart, shutdown or a missing wake line cut it short.
     case interrupted
     /// Still asleep at the end of the log (only seen when reading a saved log).
@@ -59,6 +62,10 @@ public struct Night: Codable, Sendable, Equatable, Identifiable, Hashable {
     public var darkWakes: [DarkWakeEvent]
     /// Deepest sleep state reported, for example "Deep Idle", "Standby" or "Hibernate".
     public var deepestState: String?
+    /// When the night started on battery and the charger went in before you woke it: when, and the last
+    /// battery reading before that. Drain is measured up to that point.
+    public var pluggedInAt: Date?
+    public var chargeAtPlugIn: Int?
 
     public init(start: Date, end: Date, sleepReason: String, wakeReason: String, endedBy: NightEnd,
                 startCharge: Int?, endCharge: Int?, startSource: ReadingSource = .log,
@@ -87,20 +94,39 @@ public struct Night: Codable, Sendable, Equatable, Identifiable, Hashable {
     /// On the power adapter the whole time, so drain figures mean nothing.
     public var onPowerAllNight: Bool { sawAC && !sawBattery }
 
-    /// Percentage points lost. Never negative (charging during sleep counts as zero).
-    public var batteryLost: Int? {
-        guard !onPower, let s = startCharge, let e = endCharge else { return nil }
-        return max(0, s - e)
+    /// Time spent on battery: the whole night, or up to the moment the charger went in.
+    public var batteryDuration: TimeInterval {
+        guard let p = pluggedInAt else { return duration }
+        return max(0, min(duration, p.timeIntervalSince(start)))
     }
 
-    /// Percent per hour. Nil for very short periods where the number would be noise.
+    /// Percentage points lost on battery. Never negative (charging during sleep counts as zero).
+    /// Nil when the night was on power from the start, or when the power log never moved (see `staleLogReading`).
+    public var batteryLost: Int? {
+        guard !staleLogReading, let s = startCharge else { return nil }
+        if !onPower {
+            guard let e = endCharge else { return nil }
+            return max(0, s - e)
+        }
+        guard let p = chargeAtPlugIn else { return nil }
+        return max(0, s - p)
+    }
+
+    /// Percent per hour on battery. Nil for very short stretches where the number would be noise.
     public var drainPerHour: Double? {
-        guard let lost = batteryLost, duration >= 15 * 60 else { return nil }
-        return Double(lost) / hours
+        guard let lost = batteryLost, batteryDuration >= 15 * 60 else { return nil }
+        return Double(lost) / (batteryDuration / 3600)
     }
 
     /// Both readings came from the power log, which can lag during sleep.
     public var logOnlyReadings: Bool { startSource == .log && endSource == .log }
+
+    /// The power log showed the same charge from start to end for an hour or more, through every dark wake.
+    /// Many Macs stop updating the charge in the log during sleep, so this is "no reading", not "no drain".
+    public var staleLogReading: Bool {
+        guard logOnlyReadings, !sawAC, duration >= 3600, let s = startCharge, endCharge == s else { return false }
+        return darkWakes.allSatisfy { $0.charge == nil || $0.charge == s }
+    }
 
     public var darkWakeCount: Int { darkWakes.count }
     public var secondsAwake: Int { darkWakes.reduce(0) { $0 + $1.seconds } }

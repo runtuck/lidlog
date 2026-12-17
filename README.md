@@ -1,0 +1,147 @@
+# Lidlog
+
+**How much battery did your MacBook lose with the lid closed, and what woke it?**
+
+Lidlog is a small, free menu bar app that answers that in plain English. Open the menu in the morning and you see
+something like:
+
+> Lost 8% in 8 h 36 min asleep, with 41 dark wakes, mostly Wi-Fi or Bluetooth chip.
+
+Then it tells you what each wake reason means and what you can try.
+
+![Lidlog menu](docs/screenshots/menu-light.png)
+
+## What it does
+
+- **Night report.** Every time your Mac sleeps: when it went to sleep, when you woke it, battery lost, drain per hour,
+  how many times it woke in the dark (DarkWakes), how long it stayed awake, and the top reasons.
+- **Plain English reasons.** Raw reasons like `wifibt`, `rtc/SleepService` or `rtc/Maintenance` become "Wi-Fi or
+  Bluetooth chip", "Scheduled background task" or "Network upkeep", each with a short explanation and a hint.
+  Scheduled wakes also name the process that asked for them. Unknown reasons show the raw text.
+- **Can my Mac sleep right now?** Lists the apps currently stopping sleep. The menu bar icon turns into a coffee cup
+  when something is keeping your Mac awake.
+- **Settings check.** Flags settings that cost battery overnight, like Power Nap and Wake for network access, with a
+  button that opens the right System Settings pane.
+- **Timeline.** A detail window charts battery through the night with every wake on its own lane, plus a 7 day view.
+- **Export.** Save or copy a night or the last 7 days as Markdown, handy for a forum post or a support ticket.
+- **History that lasts.** macOS keeps its power log for only a few days. Lidlog keeps its own copy of each night for
+  180 days, and notes the battery level at every sleep and wake so the numbers are exact.
+
+| | |
+|---|---|
+| ![Nights](docs/screenshots/detail-nights-light.png) | ![Week](docs/screenshots/detail-week-dark.png) |
+| ![Right now](docs/screenshots/detail-live-dark.png) | ![Settings check](docs/screenshots/detail-settings-light.png) |
+
+Screenshots use Lidlog's demo mode, so the numbers are made up.
+
+## Private by design
+
+- **No network.** Lidlog makes no network connections at all. No analytics, no crash reporting, no update checks,
+  no accounts.
+- **No admin password, no helper.** It runs as you and only reads: `pmset -g log`, `pmset -g assertions`,
+  `pmset -g`, and the battery level from macOS.
+- **Read only.** It never changes power settings, never runs `sudo`, and never quits or pauses other apps.
+- **Your data stays on your Mac** in `~/Library/Application Support/Lidlog` (readable only by you).
+
+## Install
+
+Lidlog is free and open source, so it is not notarized by Apple. macOS will warn you the first time you open it.
+That is expected.
+
+1. Download `Lidlog-1.0.0.zip` from the [Releases page](https://github.com/runtuck/lidlog/releases/latest).
+2. Double-click the zip, then drag **Lidlog** into your **Applications** folder.
+3. Open Lidlog. macOS says it cannot check it for malicious software. Click **Done** (or **OK**).
+4. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to the Lidlog message.
+   Confirm with **Open Anyway** (you may be asked for your password, which goes to macOS, not to Lidlog).
+
+Prefer Terminal? This removes the download quarantine flag instead of steps 3 and 4:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Lidlog.app
+```
+
+Lidlog appears as a moon in your menu bar (it has no Dock icon). Turn on **Open at login** in its menu so it keeps
+recording.
+
+Each release lists SHA-256 checksums in `SHA256SUMS.txt`. To check your download:
+
+```sh
+shasum -a 256 ~/Downloads/Lidlog-1.0.0.zip
+```
+
+### Permissions
+
+None. Lidlog does not ask for Accessibility, Full Disk Access, Screen Recording, Location or network access. The only
+system prompt you may see is for **Open at login**, which macOS manages under System Settings > General > Login Items.
+
+### Requirements
+
+macOS 14 Sonoma or later, on Apple silicon or Intel. Lidlog works on desktop Macs too, but without a battery it only
+shows sleep and wakes.
+
+## First night
+
+Lidlog reads the macOS power log, so you usually see recent nights right away. Battery numbers in that log can lag
+during sleep on some Macs, so from the first night onward Lidlog records its own readings at every sleep and wake.
+Your first fully accurate report arrives the morning after you install it.
+
+## Command line
+
+The release also has `lidlog-cli-1.0.0.zip` with a `lidlog` command:
+
+```sh
+lidlog report            # last night, in plain English
+lidlog report --markdown # the same, as Markdown
+lidlog week              # the last 7 days
+lidlog nights            # one line per sleep period
+lidlog live              # can my Mac sleep right now?
+lidlog settings          # risky power settings
+lidlog report --file saved-pmset-log.txt   # read a saved `pmset -g log`
+```
+
+Keep `lidlog` and the `Lidlog_LidlogCore.bundle` folder next to each other.
+
+## Build from source
+
+You need Xcode 16 or later (Swift 6).
+
+```sh
+git clone https://github.com/runtuck/lidlog.git
+cd lidlog
+swift test                     # run the tests
+scripts/build-app.sh           # builds dist/Lidlog.app, the CLI, zips and checksums
+open dist/Lidlog.app
+```
+
+Useful launch options:
+
+- `--demo` shows clearly fake demo data, for screenshots and videos.
+- `--screenshots <folder>` renders the demo screens to PNG files and quits.
+
+The app icon is drawn in code: `swift scripts/make-icon.swift Resources`.
+
+## How it works
+
+Lidlog reads `pmset -g log` and builds a sleep period from each `Sleep` line until a wake caused by you (lid,
+keyboard, trackpad or power button). `DarkWake` lines in between are counted, and time awake runs from each DarkWake
+to the next `Sleep` line. A short full wake that you did not cause, like a calendar alarm, stays inside the period.
+A restart cuts the period short and is marked as such. Periods on the power adapter are shown but left out of drain
+averages. See [docs/SPEC.md](docs/SPEC.md) for the details and edge cases.
+
+The plain English text lives in [ReasonCatalog.json](Sources/LidlogCore/Resources/ReasonCatalog.json). Corrections
+and new reasons are welcome as pull requests.
+
+## Uninstall
+
+1. Turn off **Open at login** in Lidlog's menu, then choose **Quit Lidlog**.
+2. Drag `/Applications/Lidlog.app` to the Trash.
+3. Optional: delete its data with `rm -rf ~/Library/Application\ Support/Lidlog` and its preferences with
+   `defaults delete com.runtuck.lidlog`.
+
+If you forgot step 1, remove Lidlog in System Settings > General > Login Items.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Lidlog is an independent project and is not affiliated with Apple.
+
+Useful apps. Free and open source.

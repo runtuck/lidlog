@@ -90,8 +90,8 @@ public enum AssertionsParser {
 
     /// "393:03:22" to seconds.
     public static func parseDuration(_ s: String) -> Int? {
-        let parts = s.split(separator: ":").compactMap { Int($0) }
-        guard parts.count == 3, parts[1] < 60, parts[2] < 60 else { return nil }
+        let parts = s.split(separator: ":").compactMap { $0.count <= 9 ? Int($0) : nil }
+        guard parts.count == 3, (0..<1_000_000).contains(parts[0]), parts[1] < 60, parts[2] < 60 else { return nil }
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
     }
 }

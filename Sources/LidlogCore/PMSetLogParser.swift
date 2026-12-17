@@ -16,18 +16,19 @@ public struct PMSetLogParser: Sendable {
     public init() {}
 
     public func parse(_ text: String) -> Result {
+        parse(data: Data(text.utf8))
+    }
+
+    /// Parses raw bytes without making extra copies of a large log.
+    public func parse(data: Data) -> Result {
         var events: [LogEvent] = []
         var unparsed = 0
         var total = 0
-        var bytes = Array(text.utf8)
-        // Guarantee a final newline so the loop below sees the last line.
-        if bytes.last != 10 { bytes.append(10) }
-
-        var lineStart = 0
-        bytes.withUnsafeBufferPointer { buf in
-            for i in 0..<buf.count where buf[i] == 10 {
-                let line = UnsafeBufferPointer(rebasing: buf[lineStart..<i])
-                lineStart = i + 1
+        data.withUnsafeBytes { raw in
+            let buf = raw.bindMemory(to: UInt8.self)
+            var lineStart = 0
+            func handle(_ end: Int) {
+                let line = UnsafeBufferPointer(rebasing: buf[lineStart..<end])
                 total += 1
                 switch parseLine(line) {
                 case .event(let e): events.append(e)
@@ -35,8 +36,17 @@ public struct PMSetLogParser: Sendable {
                 case .ignored: break
                 }
             }
+            for i in 0..<buf.count where buf[i] == 10 {
+                handle(i)
+                lineStart = i + 1
+            }
+            if lineStart < buf.count { handle(buf.count) }
         }
-        events.sort { $0.date < $1.date }
+        // The log is already in time order. Only fix lines that are out of order, and keep the original
+        // order for lines in the same second (a Wake and a Sleep can share one).
+        if zip(events, events.dropFirst()).contains(where: { $0.date > $1.date }) {
+            events = events.enumerated().sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }.map(\.element)
+        }
         return Result(events: events, unparsedLines: unparsed, totalLines: total)
     }
 
@@ -86,7 +96,7 @@ public struct PMSetLogParser: Sendable {
             return .event(.wakeRequest(date: date, requests: parsed.all, fired: parsed.fired))
         default:
             if domain.hasPrefix("Start") || domain.hasPrefix("Shutdown") || domain.hasPrefix("Restart") {
-                return .event(.boot(date: date, detail: String(message.prefix(200))))
+                return .event(.boot(date: date, detail: Self.clean(String(message.prefix(200)))))
             }
             return .ignored
         }

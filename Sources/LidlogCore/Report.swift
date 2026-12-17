@@ -78,17 +78,17 @@ public struct ReportFormatter: Sendable {
         if night.onPowerAllNight {
             return "Plugged in for \(length) of sleep, with \(wakes). Battery drain does not apply."
         }
-        if night.onPower {
+        if night.onPower && night.batteryLost == nil {
             return "Asleep \(length), on power for part of it, with \(wakes)."
         }
-        guard let lost = night.batteryLost else {
-            return "Asleep \(length) with \(wakes). No battery readings for this one."
-        }
         var s: String
-        if lost == 0 && night.logOnlyReadings && night.duration >= 4 * 3600 {
+        if night.staleLogReading {
             s = "The power log shows no drop over \(length) asleep"
-        } else {
+        } else if let lost = night.batteryLost {
             s = lost == 0 ? "Lost no battery in \(length) asleep" : "Lost \(lost)% in \(length) asleep"
+            if night.onPower { s += " before the charger went in" }
+        } else {
+            return "Asleep \(length) with \(wakes). No battery readings for this one."
         }
         s += ", with \(wakes)"
         if let top = night.topReasons(catalog: catalog, limit: 1).first, night.darkWakeCount > 0 {
@@ -99,16 +99,21 @@ public struct ReportFormatter: Sendable {
 
     /// A one-line verdict on whether the drain is normal.
     public func verdict(_ night: Night) -> String? {
+        if night.staleLogReading {
+            return "On some Macs the power log stops updating the charge during sleep, so this is not a real reading. Lidlog records its own readings from now on."
+        }
         guard let rate = night.drainPerHour else { return nil }
-        if night.batteryLost == 0 && night.logOnlyReadings && night.duration >= 4 * 3600 {
-            return "On some Macs the power log stops updating the charge during sleep. Lidlog records its own readings from now on."
-        }
+        let base: String
         switch rate {
-        case ..<0.5: return "That is excellent. A MacBook in good health loses about 0.5 to 1% an hour asleep."
-        case ..<1.2: return "That is normal for a MacBook asleep."
-        case ..<2.5: return "That is higher than it should be. Check the wake reasons below."
-        default: return "That is heavy drain for sleep. Something kept waking or holding your Mac awake."
+        case ..<0.5: base = "That is excellent. A MacBook in good health loses about 0.5 to 1% an hour asleep."
+        case ..<1.2: base = "That is normal for a MacBook asleep."
+        case ..<2.5: base = "That is higher than it should be. Check the wake reasons below."
+        default: base = "That is heavy drain for sleep. Something kept waking or holding your Mac awake."
         }
+        if night.logOnlyReadings && night.duration >= 4 * 3600 {
+            return base + " These numbers come from the power log, which can lag during sleep."
+        }
+        return base
     }
 
     // MARK: - Plain text (CLI)
@@ -149,6 +154,7 @@ public struct ReportFormatter: Sendable {
     public func endText(_ night: Night) -> String {
         switch night.endedBy {
         case .userWake: return "You woke it (\(catalog.explain(night.wakeReason).title.lowercasedFirst))"
+        case .systemWake: return "Woke on its own (\(catalog.explain(night.wakeReason).title.lowercasedFirst))"
         case .interrupted: return "Cut short (\(night.wakeReason))"
         case .ongoing: return "Still asleep at the end of the log"
         }
@@ -162,7 +168,7 @@ public struct ReportFormatter: Sendable {
         md.append("")
         md.append("**\(span(night))**")
         md.append("")
-        md.append(headline(night) + (verdict(night).map { " " + $0 } ?? ""))
+        md.append((headline(night) + (verdict(night).map { " " + $0 } ?? "")).escapedForMarkdown)
         md.append("")
         md.append("| | |")
         md.append("|---|---|")
@@ -212,13 +218,13 @@ public struct ReportFormatter: Sendable {
             return md.joined(separator: "\n") + "\n"
         }
         let summary = WeekSummary(nights: week)
-        md.append(weekHeadline(summary))
+        md.append(weekHeadline(summary).escapedForMarkdown)
         md.append("")
         md.append("| Night | Asleep | Lost | Per hour | Dark wakes | Top reason |")
         md.append("|---|---|---|---|---|---|")
         for n in week {
             let top = n.topReasons(catalog: catalog, limit: 1).first?.reason.title ?? ""
-            let lost = n.onPower ? "on power" : n.batteryLost.map { "\($0)%" } ?? ""
+            let lost = n.batteryLost.map { "\($0)%" } ?? (n.onPower ? "on power" : n.staleLogReading ? "no reading" : "")
             let rate = n.drainPerHour.map { "\(percent($0))%" } ?? ""
             md.append("| \(span(n).escapedForTable) | \(duration(n.duration)) | \(lost) | \(rate) | \(n.darkWakeCount) | \(top.escapedForTable) |")
         }
@@ -272,13 +278,24 @@ extension String {
 
     func leftPad(_ n: Int) -> String { count >= n ? self : String(repeating: " ", count: n - count) + self }
 
-    var escapedForTable: String {
-        replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ")
-    }
+    /// Safe inside a Markdown table cell.
+    var escapedForTable: String { escapedForMarkdown }
 
+    /// Escapes every character Markdown treats as syntax, and folds line breaks into spaces, so text from the
+    /// log can never add links, images, HTML, headings or table columns to an export.
     var escapedForMarkdown: String {
-        var s = self
-        for c in ["\\", "*", "_", "`", "[", "]"] { s = s.replacingOccurrences(of: c, with: "\\" + c) }
-        return s
+        var out = ""
+        out.reserveCapacity(count)
+        for ch in self {
+            switch ch {
+            case "\\", "*", "_", "`", "[", "]", "(", ")", "<", ">", "!", "#", "|", "~":
+                out.append("\\"); out.append(ch)
+            case "\n", "\r", "\t":
+                out.append(" ")
+            default:
+                if ch.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) { out.append(ch) }
+            }
+        }
+        return out
     }
 }

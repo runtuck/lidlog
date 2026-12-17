@@ -22,7 +22,31 @@ public struct BatterySnapshot: Codable, Sendable, Equatable {
 }
 
 /// Lidlog's private folder: `~/Library/Application Support/Lidlog`.
+/// An advisory lock shared between processes (the app and the command line tool), held with flock(2).
+enum FileLock {
+    static func with<T>(_ dataFile: URL, _ body: () throws -> T) rethrows -> T {
+        let lockPath = dataFile.path + ".lock"
+        try? LidlogPaths.ensurePrivateDirectory(dataFile.deletingLastPathComponent())
+        let fd = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return try body() }
+        defer { close(fd) }
+        flock(fd, LOCK_EX)
+        defer { flock(fd, LOCK_UN) }
+        return try body()
+    }
+}
+
 public enum LidlogPaths {
+    /// Creates the folder if needed and makes sure only the owner can read it.
+    public static func ensurePrivateDirectory(_ dir: URL) throws {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: dir.path) {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        } else {
+            try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        }
+    }
+
     public static func supportDirectory(fileManager: FileManager = .default) -> URL {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
@@ -57,6 +81,10 @@ public final class SnapshotStore: @unchecked Sendable {
     public func append(_ snapshot: BatterySnapshot) throws {
         lock.lock()
         defer { lock.unlock() }
+        try FileLock.with(url) { try appendUnlocked(snapshot) }
+    }
+
+    private func appendUnlocked(_ snapshot: BatterySnapshot) throws {
         try ensureDirectory()
         var line = try Self.encoder.encode(snapshot)
         line.append(10)
@@ -92,6 +120,10 @@ public final class SnapshotStore: @unchecked Sendable {
     public func compact(now: Date = Date()) {
         lock.lock()
         defer { lock.unlock() }
+        FileLock.with(url) { compactUnlocked(now: now) }
+    }
+
+    private func compactUnlocked(now: Date) {
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attrs?[.size] as? Int) ?? 0
         let all = loadUnlocked()
@@ -106,14 +138,11 @@ public final class SnapshotStore: @unchecked Sendable {
             }
         }
         try? out.write(to: url, options: [.atomic])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     private func ensureDirectory() throws {
-        let dir = url.deletingLastPathComponent()
-        if !FileManager.default.fileExists(atPath: dir.path) {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-        }
+        try LidlogPaths.ensurePrivateDirectory(url.deletingLastPathComponent())
     }
 }
 
@@ -135,6 +164,10 @@ public final class NightArchive: @unchecked Sendable {
     public func load() -> [Night] {
         lock.lock()
         defer { lock.unlock() }
+        return loadUnlocked()
+    }
+
+    private func loadUnlocked() -> [Night] {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         guard let data = try? Data(contentsOf: url), let file = try? d.decode(File.self, from: data) else { return [] }
@@ -144,16 +177,19 @@ public final class NightArchive: @unchecked Sendable {
     /// Merges `fresh` into the archive (fresh wins for the same start time) and returns the merged list.
     @discardableResult
     public func merge(_ fresh: [Night], now: Date = Date()) -> [Night] {
-        let existing = load()
-        let merged = Self.merged(existing: existing, fresh: fresh, now: now, maxAge: maxAge)
+        // One lock around read, merge and write, so overlapping reloads cannot lose each other's nights.
         lock.lock()
         defer { lock.unlock() }
+        return FileLock.with(url) { mergeUnlocked(fresh, now: now) }
+    }
+
+    private func mergeUnlocked(_ fresh: [Night], now: Date) -> [Night] {
+        let existing = loadUnlocked()
+        let merged = Self.merged(existing: existing, fresh: fresh, now: now, maxAge: maxAge)
         let e = JSONEncoder()
         e.dateEncodingStrategy = .iso8601
         do {
-            let dir = url.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
+            try LidlogPaths.ensurePrivateDirectory(url.deletingLastPathComponent())
             let data = try e.encode(File(version: 1, nights: merged.filter { $0.endedBy != .ongoing }))
             try data.write(to: url, options: [.atomic])
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -184,8 +220,16 @@ public final class NightArchive: @unchecked Sendable {
                 byStart[key] = n
             }
         }
-        return byStart.values
+        let sorted = byStart.values
             .filter { now.timeIntervalSince($0.start) < maxAge }
             .sorted { $0.start < $1.start }
+        // Drop a night that starts inside the one before it. That happens when an older copy was cut short
+        // (log rotation, or an earlier version of Lidlog); the earlier start is the complete night.
+        var result: [Night] = []
+        for n in sorted {
+            if let last = result.last, n.start < last.end { continue }
+            result.append(n)
+        }
+        return result
     }
 }

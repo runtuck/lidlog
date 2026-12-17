@@ -194,9 +194,12 @@ struct NightDetail: View {
 
     private var sourceNote: some View {
         let recorder = night.startSource == .recorder || night.endSource == .recorder
-        return Text(recorder
+        let text = recorder
             ? "Battery readings recorded by Lidlog at sleep and wake. Wake details from the macOS power log."
-            : "Battery readings from the macOS power log, which can lag by a few percent. Lidlog records its own readings from now on.")
+            : night.staleLogReading
+            ? "The macOS power log showed the same charge all night, so there is no real battery reading for this one. Lidlog records its own readings from now on."
+            : "Battery readings from the macOS power log, which can lag by a few percent. Lidlog records its own readings from now on."
+        return Text(text)
             .font(.caption)
             .foregroundStyle(.tertiary)
     }
@@ -214,7 +217,7 @@ struct DrainChart: View {
     }
 
     struct WakeMark: Identifiable {
-        var id: Date { date }
+        var id: String
         var date: Date
         var lane: String
         var key: String
@@ -234,7 +237,7 @@ struct DrainChart: View {
         return night.darkWakes.map { w in
             let r = model.explain(w)
             let lane = top.contains(r.key) ? r.title : "Other"
-            return WakeMark(date: w.date, lane: lane, key: top.contains(r.key) ? r.key : "other", seconds: w.seconds)
+            return WakeMark(id: w.id, date: w.date, lane: lane, key: top.contains(r.key) ? r.key : "other", seconds: w.seconds)
         }
     }
 
@@ -405,8 +408,18 @@ struct LiveTab: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        content.task {
+            // While this tab is showing, refresh the live list every 30 seconds.
+            while !Task.isCancelled {
+                model.refreshLive()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    private var content: some View {
         let f = model.formatter
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: model.isBlocked ? "cup.and.heat.waves.fill" : "checkmark.circle.fill")
@@ -475,7 +488,6 @@ struct LiveTab: View {
             }
             .padding(20)
         }
-        .onAppear { model.refreshLive() }
     }
 }
 
@@ -554,7 +566,7 @@ struct AboutTab: View {
                 HStack {
                     Button("Show Data Folder in Finder") {
                         let url = LidlogPaths.supportDirectory()
-                        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                        try? LidlogPaths.ensurePrivateDirectory(url)
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
                     .disabled(model.isDemo)

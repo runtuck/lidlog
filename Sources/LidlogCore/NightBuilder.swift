@@ -17,6 +17,17 @@ public struct NightBuilder: Sendable {
         userWakePattern.firstMatch(in: reason, range: NSRange(reason.startIndex..., in: reason)) != nil
     }
 
+    private static let backToSleepPattern = try! NSRegularExpression(
+        pattern: #"Maintenance Sleep|Back to Sleep|Entering DarkWake|Sleep Service"#, options: [.caseInsensitive])
+
+    /// Sleep lines that only end a dark wake. They never start a night on their own.
+    public static func isBackToSleep(_ reason: String) -> Bool {
+        backToSleepPattern.firstMatch(in: reason, range: NSRange(reason.startIndex..., in: reason)) != nil
+    }
+
+    /// How long after a wake to look for a fresher battery reading when the wake line repeats the old one.
+    public var freshReadingWindow: TimeInterval = 600
+
     private struct Draft {
         var start: Date
         var sleepReason: String
@@ -24,6 +35,9 @@ public struct NightBuilder: Sendable {
         var lastCharge: Int?
         var sawAC = false
         var sawBattery = false
+        var firstPower: PowerSource?
+        var pluggedInAt: Date?
+        var chargeAtPlugIn: Int?
         var darkWakes: [DarkWakeEvent] = []
         var openDarkWake: Int?
         var asleep = true
@@ -31,17 +45,24 @@ public struct NightBuilder: Sendable {
         var deepest: String?
 
         mutating func note(power: PowerSource, charge: Int?, date: Date) {
+            if firstPower == nil, power != .unknown { firstPower = power }
+            if power == .ac, !sawAC, firstPower == .battery {
+                pluggedInAt = date
+                chargeAtPlugIn = lastCharge
+            }
             if power == .ac { sawAC = true }
             if power == .battery { sawBattery = true }
             if let charge { lastCharge = charge }
             lastEventDate = date
         }
 
-        mutating func closeDarkWake(at date: Date) {
+        mutating func closeDarkWake(at date: Date, endOfLog: Bool = false) {
             guard let i = openDarkWake else { return }
             let measured = Int(date.timeIntervalSince(darkWakes[i].date).rounded())
             let reported = darkWakes[i].seconds
-            if measured >= 0, measured <= 3 * 3600 {
+            if endOfLog && measured <= 0 {
+                // Nothing came after this wake; keep the length the log reported.
+            } else if measured >= 0, measured <= 3 * 3600 {
                 darkWakes[i].seconds = measured
             } else if reported == 0 {
                 darkWakes[i].seconds = max(0, min(measured, 3600))
@@ -55,9 +76,12 @@ public struct NightBuilder: Sendable {
         }
 
         func finish(end: Date, wakeReason: String, endedBy: NightEnd, endCharge: Int?) -> Night {
-            Night(start: start, end: max(end, start), sleepReason: sleepReason, wakeReason: wakeReason,
-                  endedBy: endedBy, startCharge: startCharge, endCharge: endCharge ?? lastCharge,
-                  sawAC: sawAC, sawBattery: sawBattery, darkWakes: darkWakes, deepestState: deepest)
+            var n = Night(start: start, end: max(end, start), sleepReason: sleepReason, wakeReason: wakeReason,
+                          endedBy: endedBy, startCharge: startCharge, endCharge: endCharge ?? lastCharge,
+                          sawAC: sawAC, sawBattery: sawBattery, darkWakes: darkWakes, deepestState: deepest)
+            n.pluggedInAt = pluggedInAt
+            n.chargeAtPlugIn = pluggedInAt == nil ? nil : chargeAtPlugIn
+            return n
         }
     }
 
@@ -91,7 +115,11 @@ public struct NightBuilder: Sendable {
             case let .sleep(date, reason, power, charge):
                 clearRequests()
                 if var d = draft {
-                    if d.asleep {
+                    if d.asleep && Self.isBackToSleep(reason) {
+                        // Already asleep: a dark wake line went missing. Stay in the same night.
+                        d.note(power: power, charge: charge, date: date)
+                        draft = d
+                    } else if d.asleep {
                         // Two Sleep lines with no wake in between: the log lost the wake. End the old night.
                         nights.append(d.finish(end: d.lastEventDate, wakeReason: "Missing wake in log",
                                                endedBy: .interrupted, endCharge: nil))
@@ -104,6 +132,10 @@ public struct NightBuilder: Sendable {
                         d.note(power: power, charge: charge, date: date)
                         draft = d
                     }
+                } else if Self.isBackToSleep(reason) {
+                    // The log starts in the middle of a night (it rotates). Without the real start,
+                    // a partial night would be wrong and would duplicate the archived copy, so skip it.
+                    continue
                 } else {
                     var d = Draft(start: date, sleepReason: reason, startCharge: charge, lastCharge: charge,
                                   lastEventDate: date)
@@ -140,7 +172,9 @@ public struct NightBuilder: Sendable {
                     draft = d
                 } else {
                     d.closeDarkWake(at: date)
-                    nights.append(d.finish(end: date, wakeReason: reason, endedBy: .userWake, endCharge: charge))
+                    let endedBy: NightEnd = Self.isUserWake(reason) ? .userWake : .systemWake
+                    let endCharge = freshCharge(after: i, in: events, from: date, wakeCharge: charge)
+                    nights.append(d.finish(end: date, wakeReason: reason, endedBy: endedBy, endCharge: endCharge))
                     draft = nil
                     clearRequests()
                 }
@@ -157,7 +191,7 @@ public struct NightBuilder: Sendable {
         }
 
         if var d = draft {
-            d.closeDarkWake(at: d.lastEventDate)
+            d.closeDarkWake(at: d.lastEventDate, endOfLog: true)
             nights.append(d.finish(end: d.lastEventDate, wakeReason: "Still asleep", endedBy: .ongoing,
                                    endCharge: nil))
         }
@@ -174,10 +208,26 @@ public struct NightBuilder: Sendable {
             if !kind.isEmpty {
                 let same = requests.filter { $0.request.caseInsensitiveCompare(String(kind)) == .orderedSame }
                 if let f = fired, same.contains(f) { return f }
-                if let first = same.first { return first }
+                // No request of that kind: naming another process would be a guess, so name none.
+                return same.first
             }
         }
         return fired
+    }
+
+    /// The wake line often repeats the charge from before sleep. If the next reading within a few minutes,
+    /// still on battery, is lower, it is the truer end-of-night number.
+    private func freshCharge(after index: Int, in events: [LogEvent], from date: Date, wakeCharge: Int?) -> Int? {
+        guard let wakeCharge else { return nil }
+        var j = index + 1
+        while j < events.count, events[j].date.timeIntervalSince(date) <= freshReadingWindow {
+            if case .boot = events[j] { break }
+            if let r = events[j].reading, let c = r.charge {
+                return r.power == .battery && c < wakeCharge ? c : wakeCharge
+            }
+            j += 1
+        }
+        return wakeCharge
     }
 
     private func backToSleepSoon(after index: Int, in events: [LogEvent], from date: Date) -> Bool {
@@ -208,7 +258,7 @@ public struct NightBuilder: Sendable {
                 n.startSource = .recorder
                 if s.onAC == true { n.sawAC = true }
             }
-            if night.endedBy == .userWake,
+            if night.endedBy == .userWake || night.endedBy == .systemWake,
                let w = Self.nearest(wakes, to: night.end, within: snapshotWindow), let c = w.charge {
                 n.endCharge = c
                 n.endSource = .recorder

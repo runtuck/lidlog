@@ -22,7 +22,14 @@ struct MenuView: View {
         }
         .padding(14)
         .frame(width: 360)
-        .onAppear { model.refreshLive() }
+        .onAppear { model.refreshLoginItemStatus() }
+        .task {
+            // While the menu is open, keep the live list fresh every 30 seconds.
+            while !Task.isCancelled {
+                model.refreshLive()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
     }
 
     // MARK: - Header

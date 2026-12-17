@@ -288,13 +288,13 @@ final class LiveAndSettingsTests: XCTestCase {
         System-wide power settings:
         Currently in use:
          Sleep On Power Button 1
-         sleep                0 (sleep prevented by Claude, powerd)
+         sleep                0 (sleep prevented by ExampleApp, powerd)
          hibernatefile        /var/vm/sleepimage
          standby              0
         """)
         XCTAssertEqual(s["sleep on power button"]?.value, "1")
         XCTAssertEqual(s["sleep"]?.value, "0")
-        XCTAssertEqual(s["sleep"]?.note, "sleep prevented by Claude, powerd")
+        XCTAssertEqual(s["sleep"]?.note, "sleep prevented by ExampleApp, powerd")
         XCTAssertEqual(s["hibernatefile"]?.value, "/var/vm/sleepimage")
         let f = SettingsChecker.check("Currently in use:\n standby 0\n sleep 0\n")
         XCTAssertEqual(Set(f.map(\.key)), ["standby", "sleep"])
@@ -406,7 +406,7 @@ final class ReportTests: XCTestCase {
                       sawBattery: true,
                       darkWakes: [DarkWakeEvent(date: start.addingTimeInterval(60), reason: "wifibt/", seconds: 30)])
         XCTAssertEqual(f.headline(n), "Lost 6% in 9 h asleep, with 1 dark wake, mostly Wi-Fi or Bluetooth chip.")
-        XCTAssertEqual(f.verdict(n), "That is normal for a MacBook asleep.")
+        XCTAssertEqual(f.verdict(n), "That is normal for a MacBook asleep. These numbers come from the power log, which can lag during sleep.")
         XCTAssertEqual(f.duration(59), "59 sec")
         XCTAssertEqual(f.duration(3600 + 120), "1 h 2 min")
     }

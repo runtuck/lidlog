@@ -9,7 +9,7 @@ struct LidlogMain: App {
 
     init() {
         let args = CommandLine.arguments
-        let demo = args.contains("--demo") || args.contains("--screenshots") || args.contains("--screenshots-real")
+        let demo = args.contains("--demo") || args.contains("--screenshots")
         _model = State(initialValue: AppModel(demo: demo))
     }
 
@@ -38,12 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let dir = URL(fileURLWithPath: (args[i + 1] as NSString).expandingTildeInPath)
             Task { @MainActor in
                 await ScreenshotRenderer.renderAll(to: dir)
-                NSApp.terminate(nil)
-            }
-        } else if let i = args.firstIndex(of: "--screenshots-real"), i + 1 < args.count {
-            let dir = URL(fileURLWithPath: (args[i + 1] as NSString).expandingTildeInPath)
-            Task { @MainActor in
-                await ScreenshotRenderer.renderReal(to: dir)
                 NSApp.terminate(nil)
             }
         }

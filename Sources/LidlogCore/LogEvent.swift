@@ -44,6 +44,14 @@ public enum LogEvent: Sendable, Equatable {
     /// Start, Shutdown, Restart or Failure lines.
     case boot(date: Date, detail: String)
 
+    /// The battery charge on this line, if it has one.
+    public var reading: (power: PowerSource, charge: Int?)? {
+        switch self {
+        case let .sleep(_, _, p, c), let .darkWake(_, _, _, p, c, _), let .wake(_, _, _, p, c): return (p, c)
+        default: return nil
+        }
+    }
+
     public var date: Date {
         switch self {
         case let .sleep(date, _, _, _): date

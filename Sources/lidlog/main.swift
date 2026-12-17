@@ -56,21 +56,33 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// Prints text with control characters removed, so nothing read from the log can drive the terminal.
+func say(_ text: String) {
+    let clean = String(String.UnicodeScalarView(text.unicodeScalars.filter {
+        $0 == "\n" || $0 == "\t" || !CharacterSet.controlCharacters.contains($0)
+    }))
+    print(clean)
+}
+
 let formatter = ReportFormatter()
 let loader = Loader(useArchive: !noArchive && file == nil)
 
 @MainActor func loadNights() -> [Night] {
     if demo { return DemoData.nights() }
-    var text: String?
+    var logData: Data?
     if let file {
         let url = URL(fileURLWithPath: (file as NSString).expandingTildeInPath)
+        // Regular files only (no FIFOs or devices), read through a handle with a hard byte cap.
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let size = attrs[.size] as? Int else { fail("cannot read \(file)") }
-        guard size < 512 * 1024 * 1024 else { fail("\(file) is too large") }
-        guard let data = try? Data(contentsOf: url) else { fail("cannot read \(file)") }
-        text = String(decoding: data, as: UTF8.self)
+              attrs[.type] as? FileAttributeType == .typeRegular else { fail("cannot read \(file): not a regular file") }
+        let cap = 256 * 1024 * 1024
+        guard let handle = try? FileHandle(forReadingFrom: url) else { fail("cannot read \(file)") }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: cap + 1) ?? Data() else { fail("cannot read \(file)") }
+        guard data.count <= cap else { fail("\(file) is too large (over 256 MB)") }
+        logData = data
     }
-    let result = loader.loadNights(logText: text)
+    let result = loader.loadNights(logData: logData)
     if result.nights.isEmpty, let error = result.error { fail(error) }
     return result.nights
 }
@@ -79,38 +91,38 @@ switch command {
 case "report":
     let nights = loadNights()
     guard let night = nights.lastNight else {
-        print("No sleep periods yet. Close the lid for a while and try again.")
+        say("No sleep periods yet. Close the lid for a while and try again.")
         exit(0)
     }
-    print(markdown ? formatter.markdown(for: night) : formatter.text(for: night))
+    say(markdown ? formatter.markdown(for: night) : formatter.text(for: night))
 case "week":
     let nights = loadNights()
     let text = formatter.markdown(week: nights, endingAt: demo ? Date() : Date())
-    print(text)
+    say(text)
 case "nights":
     let nights = loadNights().visible().sorted { $0.start < $1.start }
-    if nights.isEmpty { print("No sleep periods yet.") }
+    if nights.isEmpty { say("No sleep periods yet.") }
     for n in nights {
-        let lost = n.onPower ? "on power" : (n.batteryLost.map { "-\($0)%" } ?? "?")
+        let lost = n.batteryLost.map { "-\($0)%" } ?? (n.onPower ? "on power" : n.staleLogReading ? "no reading" : "?")
         let rate = n.drainPerHour.map { "\(formatter.percent($0))%/h" } ?? ""
-        print("\(formatter.span(n))  \(formatter.duration(n.duration))  \(lost) \(rate)  \(n.darkWakeCount) dark wakes")
+        say("\(formatter.span(n))  \(formatter.duration(n.duration))  \(lost) \(rate)  \(n.darkWakeCount) dark wakes")
     }
 case "live":
     let report = demo ? DemoData.live() : loader.loadLive()
     guard let report else { fail("could not read pmset -g assertions") }
-    print(report.headline)
+    say(report.headline)
     for a in report.blockers {
         let held = a.heldSeconds.map { " for \(formatter.duration(TimeInterval($0)))" } ?? ""
-        print("  \(a.process) (pid \(a.pid)): \(a.plainType)\(held). \"\(a.name)\"")
+        say("  \(a.process) (pid \(a.pid)): \(a.plainType)\(held). \"\(a.name)\"")
     }
 case "settings":
     let findings = demo ? DemoData.findings() : loader.loadFindings()
-    if findings.isEmpty { print("No risky power settings found.") }
+    if findings.isEmpty { say("No risky power settings found.") }
     for f in findings {
-        print("\(f.severity == .warning ? "!" : "i") \(f.title)\n  \(f.detail)")
+        say("\(f.severity == .warning ? "!" : "i") \(f.title)\n  \(f.detail)")
     }
 case "help":
-    print(usage)
+    say(usage)
 default:
     FileHandle.standardError.write(Data("lidlog: unknown command \(command)\n\n\(usage)\n".utf8))
     exit(2)

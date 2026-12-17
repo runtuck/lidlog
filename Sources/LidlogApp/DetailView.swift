@@ -549,7 +549,7 @@ struct AboutTab: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading) {
                         Text("Lidlog").font(.largeTitle.weight(.semibold))
-                        Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
+                        Text("Version \(model.currentVersion.description)")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -557,12 +557,13 @@ struct AboutTab: View {
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Private by design").font(.headline)
-                    Label("No network access, no accounts, no analytics.", systemImage: "wifi.slash")
+                    Label("No accounts, no analytics. The only network request is the update check to GitHub, which you can turn off below.", systemImage: "wifi.slash")
                     Label("No admin password and no helper tools. It only reads pmset and the battery level.", systemImage: "lock.shield")
                     Label("History stays on this Mac in ~/Library/Application Support/Lidlog.", systemImage: "internaldrive")
                     Label("It never changes settings or quits apps.", systemImage: "hand.raised")
                 }
                 .font(.callout)
+                UpdatesSection(model: model)
                 HStack {
                     Button("Show Data Folder in Finder") {
                         let url = LidlogPaths.supportDirectory()
@@ -579,6 +580,51 @@ struct AboutTab: View {
             }
             .padding(24)
             .frame(maxWidth: 560, alignment: .leading)
+        }
+    }
+}
+
+/// Version, update check (automatic or on request) and one-click update, like Desk Deck's Updates section.
+struct UpdatesSection: View {
+    @Bindable var model: AppModel
+    @State private var confirming = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Updates").font(.headline)
+            HStack(spacing: 10) {
+                if let r = model.latestRelease, model.updateAvailable {
+                    Label("Lidlog \(r.version.description) is available.", systemImage: "arrow.down.circle.fill")
+                        .foregroundStyle(.tint)
+                } else if let last = model.lastUpdateCheck, model.latestRelease != nil {
+                    Text("Up to date. Last checked \(last.formatted(.relative(presentation: .named))).")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("You have version \(model.currentVersion.description).").foregroundStyle(.secondary)
+                }
+                Spacer()
+                if model.isCheckingForUpdate || model.isInstallingUpdate { ProgressView().controlSize(.small) }
+                Button("Check for Updates") { model.checkForUpdates() }
+                    .disabled(model.isDemo || model.isCheckingForUpdate || model.isInstallingUpdate)
+                if model.updateAvailable, let r = model.latestRelease {
+                    Button("Update to \(r.version.description)…") { confirming = true }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.isInstallingUpdate)
+                }
+            }
+            if let note = model.updateMessage {
+                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("Check for updates automatically (once a day)", isOn: $model.autoCheckUpdates)
+                .disabled(model.isDemo)
+            Text("A check is one request to GitHub for the latest release of runtuck/lidlog. Nothing about you or your Mac is sent. Updates are checked against their published SHA-256 before Lidlog replaces itself.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .confirmationDialog("Update Lidlog to \(model.latestRelease?.version.description ?? "")?", isPresented: $confirming) {
+            Button("Update and Restart") { model.installUpdate() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Lidlog downloads the new version from GitHub, checks it, replaces itself and opens again.")
         }
     }
 }

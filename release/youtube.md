@@ -27,7 +27,7 @@ What it does
 - A command line tool too: `lidlog report`, `lidlog week`, `lidlog live`, `lidlog settings`.
 
 Private by design
-- No network access, no accounts, no analytics.
+- No accounts, no analytics. The only network request is a daily update check to GitHub (since 1.1.0), which you can turn off.
 - No admin password and no helper tools.
 - Reads only. It never changes a setting and never quits an app.
 - Everything stays on your Mac, in ~/Library/Application Support/Lidlog.

@@ -9,7 +9,7 @@ something like:
 
 Then it tells you what each wake reason means and what you can try.
 
-![Lidlog menu](docs/screenshots/menu-light.png)
+![Lidlog menu](docs/screenshots/panel-light.png)
 
 ## What it does
 
@@ -36,8 +36,10 @@ Screenshots use Lidlog's demo mode, so the numbers are made up.
 
 ## Private by design
 
-- **No network.** Lidlog makes no network connections at all. No analytics, no crash reporting, no update checks,
-  no accounts.
+- **One network request, and you can turn it off.** The only connection Lidlog makes is the update check: once a
+  day it asks GitHub for the latest release of runtuck/lidlog. Nothing about you or your Mac is sent beyond the
+  request itself. Turn off **Check for updates automatically** in Details > About to stop it. No analytics, no crash
+  reporting, no accounts.
 - **No admin password, no helper.** It runs as you and only reads: `pmset -g log`, `pmset -g assertions`,
   `pmset -g`, and the battery level from macOS.
 - **Read only.** It never changes power settings, never runs `sudo`, and never quits or pauses other apps.
@@ -84,6 +86,17 @@ shows sleep and wakes.
 Lidlog reads the macOS power log, so you usually see recent nights right away. Battery numbers in that log can lag
 during sleep on some Macs, so from the first night onward Lidlog records its own readings at every sleep and wake.
 Your first fully accurate report arrives the morning after you install it.
+
+## Updates
+
+Details > About shows your version and has **Check for Updates**. When a newer release is out, the menu shows
+"Lidlog x.y.z is available" and **Update to x.y.z…** downloads it from this repo's GitHub release, checks it against
+the release's published SHA-256, checks the app's bundle id, version and code signature, swaps it in for the old copy
+in one step and opens it again. If anything fails, nothing is changed and the release page opens instead, so you can
+update by hand. If Lidlog lives in a folder you cannot write to, it opens the release page too.
+
+The checksum and the download come from the same GitHub release, and Lidlog is not notarized, so updates are only as
+trustworthy as the runtuck/lidlog repository itself. If you prefer, turn off automatic checks and update by hand.
 
 ## Known limits
 

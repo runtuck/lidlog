@@ -4,7 +4,8 @@ import SwiftUI
 /// The popover that opens from the menu bar icon.
 struct MenuView: View {
     @Bindable var model: AppModel
-    @Environment(\.openWindow) private var openWindow
+    /// Opens the details window on a tab. The menu bar panel supplies it.
+    var onOpenDetails: (AppModel.DetailTab) -> Void = { _ in }
     /// Screenshots render this view outside a menu bar; there the buttons that open windows do nothing.
     var isSnapshot = false
 
@@ -16,6 +17,7 @@ struct MenuView: View {
             liveRow
             if !model.warnings.isEmpty { settingsRow }
             if model.showFirstRunNote { firstRunNote }
+            if model.updateAvailable { updateRow }
             Divider()
             actions
             Footer()
@@ -233,11 +235,19 @@ struct MenuView: View {
         }
     }
 
+    private var updateRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
+            Text("Lidlog \(model.latestRelease?.version.description ?? "") is available.")
+                .font(.callout)
+            Spacer()
+            Button("Update…") { showDetails(.about) }.controlSize(.small)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func showDetails(_ tab: AppModel.DetailTab) {
         guard !isSnapshot else { return }
-        model.detailTab = tab
-        if tab == .nights, model.selectedNight == nil { model.selectedNight = model.lastNight?.id }
-        openWindow(id: "details")
-        NSApp.activate(ignoringOtherApps: true)
+        onOpenDetails(tab)
     }
 }

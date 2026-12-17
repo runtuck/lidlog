@@ -33,6 +33,22 @@ final class AppModel {
     private var pendingWakeRefresh: Task<Void, Never>?
     private var loadGeneration = 0
     private var wakeObserver: NSObjectProtocol?
+    private var updateTimer: Timer?
+    /// One network session for all update requests.
+    private let updateTransport = URLSessionTransport()
+
+    // MARK: Updates (see Updater.swift)
+    private(set) var latestRelease: ReleaseInfo?
+    private(set) var isCheckingForUpdate = false
+    private(set) var isInstallingUpdate = false
+    private(set) var updateMessage: String?
+    private(set) var lastUpdateCheck: Date?
+    var autoCheckUpdates: Bool {
+        didSet { UserDefaults.standard.set(autoCheckUpdates, forKey: "autoCheckUpdates") }
+    }
+    let currentVersion = AppVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+        ?? AppVersion("1.1.0")!
+    var updateAvailable: Bool { latestRelease.map { currentVersion < $0.version } ?? false }
 
     var firstRunDismissed: Bool {
         didSet { UserDefaults.standard.set(firstRunDismissed, forKey: "firstRunDismissed") }
@@ -42,6 +58,9 @@ final class AppModel {
         isDemo = demo
         formatter = ReportFormatter(catalog: .bundled)
         firstRunDismissed = demo || UserDefaults.standard.bool(forKey: "firstRunDismissed")
+        // On by default, like Desk Deck. Off in Details > About.
+        autoCheckUpdates = UserDefaults.standard.object(forKey: "autoCheckUpdates") as? Bool ?? true
+        lastUpdateCheck = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date
         if demo {
             state = DemoData.snapshot()
             hasRecorderData = true
@@ -61,6 +80,81 @@ final class AppModel {
             Task { @MainActor in self?.reload() }
         }
         fullTimer?.tolerance = 600
+        // The automatic update check runs at most once a day; this timer only asks whether a day has passed.
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.maybeCheckForUpdates() }
+        }
+        updateTimer?.tolerance = 600
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(20))
+            self.maybeCheckForUpdates()
+        }
+    }
+
+    // MARK: - Updates
+
+    func maybeCheckForUpdates() {
+        guard !isDemo, autoCheckUpdates, !isCheckingForUpdate else { return }
+        // A check time in the future (the clock moved back) counts as due.
+        if let last = lastUpdateCheck, last <= Date(), Date().timeIntervalSince(last) < UpdatePolicy.checkInterval { return }
+        checkForUpdates(userInitiated: false)
+    }
+
+    func checkForUpdates(userInitiated: Bool = true) {
+        guard !isDemo else {
+            updateMessage = "Updates are not checked in demo mode."
+            return
+        }
+        guard !isCheckingForUpdate else { return }
+        isCheckingForUpdate = true
+        if userInitiated { updateMessage = nil }
+        let updater = Updater(transport: updateTransport, currentVersion: currentVersion)
+        Task {
+            do {
+                let release = try await updater.latest()
+                self.latestRelease = release
+                self.lastUpdateCheck = Date()
+                self.updateMessage = updater.isNewer(release) ? nil : "Lidlog is up to date."
+            } catch {
+                // Try again in an hour rather than a day.
+                self.lastUpdateCheck = Date().addingTimeInterval(UpdatePolicy.retryAfterFailure - UpdatePolicy.checkInterval)
+                self.updateMessage = (error as? URLError) != nil ? "Could not reach GitHub."
+                    : "Could not check: \(error.localizedDescription)"
+            }
+            UserDefaults.standard.set(self.lastUpdateCheck, forKey: "lastUpdateCheck")
+            self.isCheckingForUpdate = false
+        }
+    }
+
+    /// Downloads, verifies and installs the latest release, then relaunches. Opens the release page if anything fails.
+    func installUpdate() {
+        guard !isDemo, let release = latestRelease, updateAvailable, !isInstallingUpdate else { return }
+        isInstallingUpdate = true
+        updateMessage = "Downloading Lidlog \(release.version)…"
+        let updater = Updater(transport: updateTransport, currentVersion: currentVersion)
+        let target = Bundle.main.bundleURL
+        Task {
+            let installed: URL
+            do {
+                installed = try await Task.detached(priority: .userInitiated) {
+                    try await updater.install(release, replacing: target)
+                }.value
+            } catch {
+                self.isInstallingUpdate = false
+                self.updateMessage = "\(error.localizedDescription) Opening the release page instead."
+                NSWorkspace.shared.open(release.pageURL)
+                return
+            }
+            do {
+                self.updateMessage = "Restarting…"
+                try Updater.relaunch(installed, afterPID: ProcessInfo.processInfo.processIdentifier)
+                NSApp.terminate(nil)
+            } catch {
+                // The new version is already in place; only the automatic restart failed.
+                self.isInstallingUpdate = false
+                self.updateMessage = "Updated to \(release.version). Quit Lidlog and open it again to finish."
+            }
+        }
     }
 
     // MARK: - Derived

@@ -3,6 +3,25 @@
 All notable changes to Lidlog are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-16
+
+### Added
+
+- Updates, like Desk Deck: **Check for updates automatically (once a day)** (on by default, off in Details > About),
+  **Check for Updates**, and **Update to x.y.z…**, which downloads the release from GitHub, checks its SHA-256,
+  bundle id, version and signature, replaces Lidlog in one step and restarts it. If anything fails, the release
+  page opens instead. The menu shows when an update is available.
+
+### Fixed
+
+- The menu bar panel no longer has an empty band above its content, and it now has rounded corners with the system
+  material, like other menu bar windows. It sits directly under the menu bar and sizes itself to its content.
+- Escape and clicking elsewhere close the panel.
+
+### Changed
+
+- The update check is Lidlog's only network request. The privacy notes in the README and the app say so.
+
 ## [1.0.0] - 2026-12-16
 
 First release.

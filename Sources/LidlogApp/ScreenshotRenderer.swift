@@ -33,6 +33,47 @@ enum ScreenshotRenderer {
             await render(DetailView(model: w, isSnapshot: true), size: CGSize(width: 1040, height: 760), width: nil, scheme: scheme,
                          to: dir.appendingPathComponent("detail-week-\(suffix).png"))
         }
+        await renderPanel(to: dir)
+    }
+
+    /// The real menu bar panel (rounded corners, hairline edge), drawn off screen from its layer tree.
+    /// The blurred material shows as a flat tint here because nothing sits behind an off-screen window.
+    static func renderPanel(to dir: URL) async {
+        for scheme in [ColorScheme.light, .dark] {
+            let suffix = scheme == .dark ? "dark" : "light"
+            let model = AppModel(demo: true)
+            let panel = MenuPanel(content: MenuView(model: model, isSnapshot: true)) {}
+            panel.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let size = panel.fittingContentSize
+            panel.setFrame(NSRect(x: -6000, y: 200, width: size.width, height: size.height), display: true)
+            panel.orderFrontRegardless()
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard let view = panel.contentView, let layer = view.layer else { continue }
+            let scale: CGFloat = 2
+            let pad: CGFloat = 24
+            let w = Int((size.width + pad * 2) * scale), h = Int((size.height + pad * 2) * scale)
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            ctx.scaleBy(x: scale, y: scale)
+            // A plain desktop colour behind the panel, so the rounded corners are visible.
+            ctx.setFillColor(scheme == .dark ? CGColor(gray: 0.32, alpha: 1) : CGColor(gray: 0.78, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: size.width + pad * 2, height: size.height + pad * 2))
+            ctx.translateBy(x: pad, y: pad)
+            let path = CGPath(roundedRect: CGRect(origin: .zero, size: size),
+                              cornerWidth: StatusPanelController.cornerRadius,
+                              cornerHeight: StatusPanelController.cornerRadius, transform: nil)
+            ctx.addPath(path)
+            ctx.setFillColor(scheme == .dark ? CGColor(gray: 0.17, alpha: 1) : CGColor(gray: 0.95, alpha: 1))
+            ctx.fillPath()
+            layer.render(in: ctx)
+            if let image = ctx.makeImage() {
+                let rep = NSBitmapImageRep(cgImage: image)
+                try? rep.representation(using: .png, properties: [:])?
+                    .write(to: dir.appendingPathComponent("panel-\(suffix).png"))
+            }
+            panel.orderOut(nil)
+        }
     }
 
     static func render<V: View>(_ view: V, size: CGSize?, width: CGFloat?, scheme: ColorScheme, to url: URL) async {

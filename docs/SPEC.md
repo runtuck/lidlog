@@ -36,7 +36,7 @@ woke up in the dark, and what woke it.
 ## Non-goals
 
 - No fixing things: no killing processes, no `pmset` writes, no sudo, no helper tool.
-- No network of any kind, no telemetry, no update checks, no accounts.
+- No telemetry, no accounts. The only network request is the update check (see Updates).
 - No Intel-specific tuning, no iOS app, no notifications in 1.0.
 
 ## Data sources
@@ -87,6 +87,22 @@ All processes are launched by absolute path with an argument array, never throug
 - `pmset` missing or returns nothing: clear error state.
 - Battery charge going up during sleep (charging): drain clamps at 0.
 - Time zone changes: timestamps keep their offsets.
+
+## Updates
+
+- Automatic check at most once a day (retry after an hour on failure), on by default like Desk Deck, off-able in
+  Details > About. "Check for Updates" asks right away.
+- One HTTPS GET to `https://api.github.com/repos/runtuck/lidlog/releases/latest`, ephemeral session (no cookies,
+  cache or credentials), User-Agent `Lidlog-update-check`, TLS 1.2+.
+- Release JSON is accepted only for a final release whose tag is a plain version, whose page and assets are under
+  `https://github.com/runtuck/lidlog/releases/`. Redirects only to github.com and GitHub's release storage hosts.
+- Update: download `SHA256SUMS.txt` and `Lidlog-<version>.zip` (64 MB cap), compare SHA-256, unzip with
+  `/usr/bin/ditto`, require exactly `Lidlog.app` with bundle id `com.runtuck.lidlog`, the release's version and a
+  valid code signature, stage it next to the installed copy, swap with `replaceItemAt`, relaunch once the old process
+  has quit. Any failure leaves the installed app alone and opens the release page. Nothing downloaded is run as a
+  script.
+- Trust: the checksum comes from the same release, so it protects against corrupted or swapped downloads, not
+  against a compromised GitHub account. Ad hoc signing proves integrity, not identity.
 
 ## Performance
 

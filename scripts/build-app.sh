@@ -60,8 +60,8 @@ echo "==> Zipping"
 ZIP="Lidlog-$VERSION.zip"
 CLIZIP="lidlog-cli-$VERSION.zip"
 rm -f "$DIST/$ZIP" "$DIST/$CLIZIP" "$DIST/SHA256SUMS.txt"
-(cd "$DIST" && ditto -c -k --sequesterRsrc --keepParent Lidlog.app "$ZIP")
-(cd "$DIST/cli" && ditto -c -k . "../$CLIZIP")
+(cd "$DIST" && ditto -c -k --norsrc --noextattr --noqtn --keepParent Lidlog.app "$ZIP")
+(cd "$DIST/cli" && ditto -c -k --norsrc --noextattr --noqtn . "../$CLIZIP")
 (cd "$DIST" && shasum -a 256 "$ZIP" "$CLIZIP" > SHA256SUMS.txt)
 cat "$DIST/SHA256SUMS.txt"
 echo "==> Done: $APP"

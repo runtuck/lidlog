@@ -128,12 +128,15 @@ final class AppModel {
                 let release = try await updater.latest()
                 self.latestRelease = release
                 self.lastUpdateCheck = Date()
-                self.updateMessage = updater.isNewer(release) ? nil : "Lidlog is up to date."
+                // Background checks stay silent: they only surface when an update exists.
+                if userInitiated { self.updateMessage = updater.isNewer(release) ? nil : "Lidlog is up to date." }
             } catch {
                 // Try again in an hour rather than a day.
                 self.lastUpdateCheck = Date().addingTimeInterval(UpdatePolicy.retryAfterFailure - UpdatePolicy.checkInterval)
-                self.updateMessage = (error as? URLError) != nil ? "Could not reach GitHub."
-                    : "Could not check: \(error.localizedDescription)"
+                if userInitiated {
+                    self.updateMessage = (error as? URLError) != nil ? "Could not reach GitHub."
+                        : "Could not check: \(error.localizedDescription)"
+                }
             }
             UserDefaults.standard.set(self.lastUpdateCheck, forKey: "lastUpdateCheck")
             self.isCheckingForUpdate = false

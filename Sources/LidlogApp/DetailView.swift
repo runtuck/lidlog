@@ -7,11 +7,14 @@ struct DetailView: View {
     var isSnapshot = false
 
     var body: some View {
-        if isSnapshot {
-            snapshotBody
-        } else {
-            tabs
+        Group {
+            if isSnapshot {
+                snapshotBody
+            } else {
+                tabs
+            }
         }
+        .tint(.lidlog)
     }
 
     @ViewBuilder

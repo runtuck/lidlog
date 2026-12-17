@@ -3,6 +3,20 @@
 All notable changes to Lidlog are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.3] - 2026-12-17
+
+### Changed
+
+- Lidlog has its own accent color, the violet of its icon, for buttons, links and the night summary label, instead
+  of the system blue.
+- The welcome note now says the figures already come from the macOS power log and get more exact after tonight,
+  instead of reading like you have to wait a night first.
+
+### Fixed
+
+- Automatic update checks stay silent. "Lidlog is up to date" and "Could not reach GitHub" now only appear after you
+  click Check for Updates; a background check only shows something when an update is available.
+
 ## [1.1.2] - 2026-12-17
 
 ### Added

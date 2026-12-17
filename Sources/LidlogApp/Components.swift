@@ -120,6 +120,15 @@ struct DemoBadge: View {
     }
 }
 
+extension Color {
+    /// Lidlog's accent: the night-sky violet of its icon. Buttons, links and the night summary label use it.
+    static let lidlog = Color(nsColor: NSColor(name: "LidlogAccent") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.62, green: 0.56, blue: 1.00, alpha: 1)
+            : NSColor(srgbRed: 0.40, green: 0.33, blue: 0.90, alpha: 1)
+    })
+}
+
 struct Footer: View {
     var body: some View {
         Text("Useful apps. Free and open source.")

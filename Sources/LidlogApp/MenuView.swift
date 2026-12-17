@@ -25,6 +25,7 @@ struct MenuView: View {
         }
         .padding(14)
         .frame(width: 360)
+        .tint(.lidlog)
         .onAppear {
             model.refreshLoginItemStatus()
             confirmingUpdate = false
@@ -76,7 +77,7 @@ struct MenuView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(night.duration >= 2 * 3600 ? "LAST NIGHT" : "LAST SLEEP")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.lidlog)
                 Text(f.span(night))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -177,7 +178,7 @@ struct MenuView: View {
             Image(systemName: "sparkles").foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to Lidlog").font(.callout.weight(.semibold))
-                Text("From now on Lidlog notes your battery each time the Mac sleeps and wakes. Your first full report arrives after one night with the lid closed. Until then, figures come from the macOS power log.")
+                Text("The figures above already come from the macOS power log. From now on Lidlog also notes your battery each time the Mac sleeps and wakes, so after tonight they get more exact.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

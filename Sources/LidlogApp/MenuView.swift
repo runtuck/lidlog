@@ -75,7 +75,7 @@ struct MenuView: View {
         let f = model.formatter
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(night.duration >= 2 * 3600 ? "LAST NIGHT" : "LAST SLEEP")
+                Text(f.periodLabel(night).uppercased())
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.lidlog)
                 Text(f.span(night))
@@ -149,7 +149,7 @@ struct MenuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Can my Mac sleep right now? \(model.live?.headline ?? "Checking")")
         .accessibilityHint("Shows which apps keep your Mac awake")
     }
 
@@ -170,7 +170,9 @@ struct MenuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel(model.warnings.count == 1 ? "1 setting may cost you battery"
+                            : "\(model.warnings.count) settings may cost you battery")
+        .accessibilityHint("Shows the settings and how to change them")
     }
 
     private var firstRunNote: some View {
@@ -183,6 +185,7 @@ struct MenuView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Got it") { model.firstRunDismissed = true }
+                    .accessibilityLabel("Got it, hide the welcome note")
                     .controlSize(.small)
             }
         }
@@ -197,6 +200,8 @@ struct MenuView: View {
             HStack {
                 Button("Details…") { showDetails(.nights) }
                     .keyboardShortcut("d")
+                    .accessibilityLabel("Details")
+                    .accessibilityHint("Opens every sleep period, the live view and settings")
                 Menu("Export") {
                     Button("Save Night as Markdown…") { model.save(.night, night: model.lastNight) }
                     Button("Copy Night") { model.copy(.night, night: model.lastNight) }
@@ -206,6 +211,7 @@ struct MenuView: View {
                 }
                 .fixedSize()
                 .disabled(model.lastNight == nil)
+                .accessibilityLabel("Export")
                 Spacer()
                 Button {
                     model.reload()
@@ -226,15 +232,18 @@ struct MenuView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .disabled(model.isDemo)
+                    .accessibilityLabel("Open at login")
                 Spacer()
                 Button("Quit Lidlog") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
+                    .accessibilityLabel("Quit Lidlog")
             }
             if let message = model.loginItemMessage {
                 HStack {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                     if model.loginItemNeedsApproval {
                         Button("Open") { model.openLoginItemsSettings() }.controlSize(.small)
+                            .accessibilityLabel("Open Login Items settings")
                     }
                 }
             }
@@ -255,6 +264,7 @@ struct MenuView: View {
                     ProgressView().controlSize(.small).accessibilityLabel("Updating")
                 } else if !confirmingUpdate {
                     Button("Update to \(version)…") { confirmingUpdate = true }
+                        .accessibilityLabel("Update to \(version)")
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                 }
@@ -266,10 +276,12 @@ struct MenuView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Cancel") { confirmingUpdate = false }.controlSize(.small)
+                        .accessibilityLabel("Cancel update")
                     Button("Update and Restart") {
                         confirmingUpdate = false
                         model.installUpdate()
                     }
+                    .accessibilityLabel("Update and restart Lidlog")
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
@@ -286,6 +298,7 @@ struct MenuView: View {
             Button(model.isCheckingForUpdate ? "Checking…" : "Check for Updates") {
                 model.checkForUpdates()
             }
+            .accessibilityLabel(model.isCheckingForUpdate ? "Checking for updates" : "Check for Updates")
             .buttonStyle(.link)
             .font(.caption)
             .disabled(model.isCheckingForUpdate || model.isInstallingUpdate || model.isDemo || isSnapshot)

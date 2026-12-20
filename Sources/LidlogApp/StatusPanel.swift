@@ -1,3 +1,4 @@
+import LidlogCore
 import AppKit
 import Observation
 import SwiftUI
@@ -88,15 +89,15 @@ final class StatusPanelController: NSObject, NSWindowDelegate {
     /// Top edge just under the menu bar, centred on the icon, kept on the icon's screen.
     private func position(_ panel: MenuPanel) {
         let size = panel.fittingContentSize
-        guard let button = statusItem.button, let buttonWindow = button.window else { return }
-        let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        let screen = buttonWindow.screen ?? NSScreen.main
-        let visible = screen?.visibleFrame ?? .zero
-        let top = min(buttonRect.minY, visible.maxY) - Self.gap
-        var x = buttonRect.midX - size.width / 2
-        x = max(visible.minX + 8, min(x, visible.maxX - size.width - 8))
-        let height = min(size.height, top - visible.minY - 8)
-        let frame = NSRect(x: x, y: top - height, width: size.width, height: height).integral
+        var anchor: CGRect?
+        if let button = statusItem.button, let buttonWindow = button.window, buttonWindow.isVisible {
+            anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        }
+        // When a menu bar manager hides the icon there is no real anchor; the panel then opens top right under the
+        // menu bar of the screen with the pointer, always fully on screen.
+        let screens = NSScreen.screens.map { PanelPlacement.Screen(frame: $0.frame, visible: $0.visibleFrame) }
+        let frame = PanelPlacement.frame(size: size, anchor: anchor, screens: screens, mouse: NSEvent.mouseLocation,
+                                         gap: Self.gap)
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
@@ -128,6 +129,7 @@ final class MenuPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         isMovable = false
         hidesOnDeactivate = false
+        setAccessibilityTitle("Lidlog")
         isReleasedWhenClosed = false
         animationBehavior = .utilityWindow
 
@@ -206,7 +208,11 @@ final class DetailWindowController {
 
     func show(_ tab: AppModel.DetailTab) {
         model.detailTab = tab
-        if tab == .nights, model.selectedNight == nil { model.selectedNight = model.lastNight?.id }
+        // Opened from the menu, Details shows the period the menu was just showing.
+        if tab == .nights, window?.isVisible != true || model.selectedNight == nil {
+            model.selectedNight = model.lastNight?.id
+            model.showWeek = false
+        }
         let window = self.window ?? makeWindow()
         self.window = window
         if !holdsDock {

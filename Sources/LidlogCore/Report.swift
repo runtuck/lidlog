@@ -70,6 +70,37 @@ public struct ReportFormatter: Sendable {
 
     // MARK: - Sentences
 
+    /// The label over the summary. "Last night" only for a sleep of two hours or more that ended in the past
+    /// 18 hours and ran through the small hours (it covers 3 AM local time); otherwise "Last sleep" with how long ago
+    /// it ended, so an old period or an afternoon nap is never passed off as last night.
+    public func periodLabel(_ night: Night, now: Date = Date()) -> String {
+        let ago = max(0, now.timeIntervalSince(night.end))
+        if night.duration >= 2 * 3600, ago < 18 * 3600, coversSmallHours(night) { return "Last night" }
+        if ago < 3600 { return "Last sleep, just now" }
+        if ago < 86_400 {
+            let h = Int(ago / 3600)
+            return h == 1 ? "Last sleep, 1 hour ago" : "Last sleep, \(h) hours ago"
+        }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let days = max(1, cal.dateComponents([.day], from: cal.startOfDay(for: night.end),
+                                             to: cal.startOfDay(for: now)).day ?? 1)
+        return days == 1 ? "Last sleep, yesterday" : "Last sleep, \(days) days ago"
+    }
+
+    /// True when the sleep includes 3 AM local time on the day it ended or the day before.
+    func coversSmallHours(_ night: Night) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let endDay = cal.startOfDay(for: night.end)
+        for offset in [0, -1] {
+            guard let day = cal.date(byAdding: .day, value: offset, to: endDay),
+                  let three = cal.date(bySettingHour: 3, minute: 0, second: 0, of: day) else { continue }
+            if night.start <= three, night.end >= three { return true }
+        }
+        return false
+    }
+
     /// One sentence that answers "what happened last night?"
     public func headline(_ night: Night) -> String {
         let length = duration(night.duration)

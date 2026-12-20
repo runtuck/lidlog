@@ -50,7 +50,7 @@ Screenshots use Lidlog's demo mode, so the numbers are made up.
 Lidlog is free and open source, so it is not notarized by Apple. macOS will warn you the first time you open it.
 That is expected.
 
-1. Download `Lidlog-1.0.0.zip` from the [Releases page](https://github.com/runtuck/lidlog/releases/latest).
+1. Download the latest `Lidlog-x.y.z.zip` (for example `Lidlog-1.2.0.zip`) from the [Releases page](https://github.com/runtuck/lidlog/releases/latest).
 2. Double-click the zip, then drag **Lidlog** into your **Applications** folder.
 3. Open Lidlog. macOS says it cannot check it for malicious software. Click **Done** (or **OK**).
 4. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to the Lidlog message.
@@ -68,7 +68,7 @@ recording.
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`. To check your download:
 
 ```sh
-shasum -a 256 ~/Downloads/Lidlog-1.0.0.zip
+shasum -a 256 ~/Downloads/Lidlog-*.zip
 ```
 
 ### Permissions
@@ -111,7 +111,18 @@ trustworthy as the runtuck/lidlog repository itself. If you prefer, turn off aut
 
 ## Command line
 
-The release also has `lidlog-cli-1.0.0.zip` with a `lidlog` command:
+Lidlog includes a `lidlog` command. The easy way to get it: open **Details > Settings** and click
+**Install Command-Line Tool**. Lidlog links the tool from inside the app into `~/.local/bin`, in your home folder, so
+no admin password is needed and it stays current when Lidlog updates. If Terminal then says `command not found`,
+add this line to `~/.zshrc` and open a new Terminal window:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Or do the same by hand: `mkdir -p ~/.local/bin && ln -sf /Applications/Lidlog.app/Contents/Helpers/lidlog ~/.local/bin/lidlog`.
+
+Then:
 
 ```sh
 lidlog report            # last night, in plain English
@@ -123,7 +134,8 @@ lidlog settings          # risky power settings
 lidlog report --file saved-pmset-log.txt   # read a saved `pmset -g log`
 ```
 
-Keep `lidlog` and the `Lidlog_LidlogCore.bundle` folder next to each other.
+Each release also has a standalone `lidlog-cli-x.y.z.zip`, for Macs without the app. Keep `lidlog` and the
+`Lidlog_LidlogCore.bundle` folder next to each other.
 
 ## Build from source
 
@@ -158,7 +170,8 @@ and new reasons are welcome as pull requests.
 ## Uninstall
 
 1. Turn off **Open at login** in Lidlog's menu, then choose **Quit Lidlog**.
-2. Drag `/Applications/Lidlog.app` to the Trash.
+2. Drag `/Applications/Lidlog.app` to the Trash. If you installed the command-line tool, remove its link with
+   `rm ~/.local/bin/lidlog` (or click **Remove** in Details > Settings first).
 3. Optional: delete its data with `rm -rf ~/Library/Application\ Support/Lidlog` and its preferences with
    `defaults delete com.runtuck.lidlog`.
 

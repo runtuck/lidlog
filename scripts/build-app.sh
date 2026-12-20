@@ -50,9 +50,14 @@ PLIST
 rm -rf "$DIST/cli" && mkdir -p "$DIST/cli"
 cp "$BIN/lidlog" "$DIST/cli/lidlog"
 if [[ -d "$BIN/Lidlog_LidlogCore.bundle" ]]; then cp -R "$BIN/Lidlog_LidlogCore.bundle" "$DIST/cli/"; fi
+# The app carries the CLI too, so Details > Settings can link it onto your PATH. It reads the app's
+# Resources/ReasonCatalog.json.
+mkdir -p "$APP/Contents/Helpers"
+cp "$BIN/lidlog" "$APP/Contents/Helpers/lidlog"
 
 echo "==> Ad hoc signing"
 codesign --force --sign - --options runtime --timestamp=none "$DIST/cli/lidlog"
+codesign --force --sign - --identifier com.runtuck.lidlog.cli --options runtime --timestamp=none "$APP/Contents/Helpers/lidlog"
 codesign --force --sign - --options runtime --timestamp=none "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 

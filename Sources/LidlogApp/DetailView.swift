@@ -86,6 +86,7 @@ struct NightsTab: View {
                         .fontWeight(model.showWeek ? .semibold : .regular)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Last 7 Days")
             }
             Section("Sleep periods") {
                 ForEach(model.history) { night in
@@ -153,6 +154,7 @@ struct NightDetail: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                     .fixedSize()
+                    .accessibilityLabel("Export")
                 }
 
                 HStack(spacing: 10) {
@@ -327,7 +329,8 @@ struct WakeTable: View {
                         Text(w.charge.map { "\($0)%" } ?? "").monospacedDigit()
                     }
                     .font(.callout)
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(wakeLabel(w, r, f))
                 }
             }
             if night.darkWakes.count > 12 {
@@ -336,6 +339,15 @@ struct WakeTable: View {
             }
         }
     }
+}
+
+/// One spoken line per wake: time, how long it was awake, the reason (with the raw text) and the battery.
+private func wakeLabel(_ w: DarkWakeEvent, _ r: ExplainedReason, _ f: ReportFormatter) -> String {
+    var parts = [f.time(w.date), "awake \(f.shortAwake(w.seconds))", r.title + (w.isFullWake ? ", full wake" : "")]
+    let raw = w.requestedBy?.label ?? w.reason
+    if !raw.isEmpty, raw != r.title { parts.append("raw: \(raw)") }
+    if let c = w.charge { parts.append("battery \(c)%") }
+    return parts.joined(separator: ", ")
 }
 
 struct WeekDetail: View {
@@ -364,6 +376,7 @@ struct WeekDetail: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                     .fixedSize()
+                    .accessibilityLabel("Export")
                     .disabled(week.isEmpty)
                 }
                 if let message = model.exportMessage {
@@ -444,6 +457,7 @@ struct LiveTab: View {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
                     .disabled(model.isRefreshingLive)
+                    .accessibilityLabel("Refresh")
                 }
                 .accessibilityElement(children: .contain)
 
@@ -533,9 +547,87 @@ struct SettingsCheckTab: View {
                 }
                 Text("Lidlog only reads your settings with pmset -g. It never changes them.")
                     .font(.caption).foregroundStyle(.tertiary)
+
+                CommandLineSection(model: model)
             }
             .padding(20)
         }
+    }
+}
+
+/// Puts `lidlog` on your PATH: a link in ~/.local/bin to the copy inside this app. No admin password.
+struct CommandLineSection: View {
+    @Bindable var model: AppModel
+    @State private var status: CLIInstaller.Status = .notInstalled
+    @State private var message: String?
+    @State private var copied = false
+
+    private var installer: CLIInstaller { CLIInstaller(appBundle: Bundle.main.bundleURL) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Command-line tool").font(.headline)
+            Text("Run the same reports in Terminal: lidlog, lidlog week, lidlog live. Lidlog links the tool into "
+                 + "~/.local/bin in your home folder, so no admin password is needed, and it stays current when "
+                 + "Lidlog updates.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                switch status {
+                case .installed:
+                    Label("Installed at ~/.local/bin/lidlog", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Spacer()
+                    Button("Remove") { run { try installer.uninstall() } }
+                        .disabled(model.isDemo)
+                        .accessibilityLabel("Remove the command-line tool")
+                case .blocked(let path):
+                    Label("\(path) already exists and is not Lidlog's, so Lidlog leaves it alone.",
+                          systemImage: "exclamationmark.triangle")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                default:
+                    Button("Install Command-Line Tool") { run { try installer.install() } }
+                        .disabled(model.isDemo)
+                        .accessibilityLabel("Install command-line tool")
+                    Spacer()
+                }
+            }
+            if status == .installed {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("If Terminal says \"command not found\", add this line to ~/.zshrc and open a new window:")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text(installer.pathLine)
+                            .font(.caption.monospaced())
+                            .textSelection(.enabled)
+                        Button(copied ? "Copied" : "Copy") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(installer.pathLine, forType: .string)
+                            copied = true
+                        }
+                        .controlSize(.small)
+                        .accessibilityLabel("Copy the PATH line")
+                    }
+                }
+            }
+            if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+        }
+        .padding(.top, 8)
+        .onAppear { status = installer.status }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            status = installer.status
+        }
+    }
+
+    private func run(_ action: () throws -> Void) {
+        do {
+            try action()
+            message = nil
+        } catch {
+            message = error.localizedDescription
+        }
+        status = installer.status
+        copied = false
     }
 }
 

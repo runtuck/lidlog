@@ -3,6 +3,30 @@
 All notable changes to Lidlog are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-19
+
+### Added
+
+- **Install Command-Line Tool** in Details > Settings. The app now carries the `lidlog` command; the button links it
+  into `~/.local/bin` in your home folder (no admin password), shows the PATH line to add if needed, and can remove
+  it again. It never replaces a file that is not Lidlog's, only links to a copy in Applications, and clears the
+  download flag on that one tool so Terminal does not ask about an app you already approved. The README explains
+  both this and the manual way.
+
+### Fixed
+
+- The menu no longer calls an old sleep "Last night". It says "Last night" only for a sleep of two hours or more
+  that ran through the small hours and ended in the past 18 hours, and otherwise "Last sleep" with when it ended,
+  for example "Last sleep, 3 days ago".
+- The menu and Details now pick the same period. The menu showed the latest long sleep while Details opened on the
+  newest period of any length, so they could disagree. Details now opens on the period the menu shows.
+- When a menu bar manager hides Lidlog's icon, the panel opened at the bottom left, partly off screen. It now opens
+  under the icon when the icon is in the menu bar, and otherwise at the top right under the menu bar of the screen
+  with the pointer, always fully on screen.
+- Accessibility: every button and switch in the menu and in Details has a spoken label, and each row of Every wake
+  reads its time, how long it was awake, its reason (with the raw text) and the battery.
+- The README no longer names the 1.0.0 zips.
+
 ## [1.1.3] - 2026-12-17
 
 ### Changed

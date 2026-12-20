@@ -78,7 +78,7 @@ final class AppModel {
         if demo {
             state = DemoData.snapshot()
             hasRecorderData = true
-            selectedNight = state?.history.first?.id
+            selectedNight = state?.history.lastNight?.id
             return
         }
         loginItemStatus = SMAppService.mainApp.status
@@ -178,7 +178,8 @@ final class AppModel {
     // MARK: - Derived
 
     var history: [Night] { state?.history ?? [] }
-    var lastNight: Night? { state?.nights.lastNight }
+    /// The period the menu summarizes. Details opens on the same one, so both always agree.
+    var lastNight: Night? { history.lastNight }
     var live: LiveReport? { state?.live }
     var findings: [SettingFinding] { state?.findings ?? [] }
     var warnings: [SettingFinding] { findings.filter { $0.severity == .warning } }
@@ -225,7 +226,7 @@ final class AppModel {
             if let id = self.selectedNight, !self.history.contains(where: { $0.id == id }) {
                 self.selectedNight = nil
             }
-            if self.selectedNight == nil { self.selectedNight = self.history.first?.id }
+            if self.selectedNight == nil { self.selectedNight = self.lastNight?.id }
         }
     }
 
